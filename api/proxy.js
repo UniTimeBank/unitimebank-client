@@ -60,3 +60,4 @@ export default async function handler(req, res) {
     res.status(502).json({ error: 'Backend proxy error', message: err.message, targetUrl });
   }
 }
+
