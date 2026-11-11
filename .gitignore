@@ -14,7 +14,7 @@ dist-ssr
 
 # Environment variables
 .env
-.env.production
+!.env.production
 .env.development
 .env.local
 .env.*.local
@@ -30,3 +30,4 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+.vercel
