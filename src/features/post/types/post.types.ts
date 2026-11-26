@@ -153,6 +153,7 @@ export interface CreateMentorPostDto {
   title: string;
   description?: string;
   shortDescription?: string;
+  coverImage?: string;
   sessionType?: SessionType;
   scheduleType?: PostScheduleType;
   startDate?: string;
@@ -165,6 +166,7 @@ export interface UpdateMentorPostDto {
   title?: string;
   description?: string;
   shortDescription?: string;
+  coverImage?: string;
   sessionType?: SessionType;
   scheduleType?: PostScheduleType;
   startDate?: string;
@@ -179,6 +181,7 @@ export interface CreateLearnerRequestDto {
   category: string;
   description?: string;
   shortDescription?: string;
+  coverImage?: string;
   sessionType?: SessionType;
   expectedDurationMinutes: number;
   desiredSlots?: TimeSlot[];
@@ -189,6 +192,7 @@ export interface UpdateLearnerRequestDto {
   category?: string;
   description?: string;
   shortDescription?: string;
+  coverImage?: string;
   sessionType?: SessionType;
   expectedDurationMinutes?: number;
   desiredSlots?: TimeSlot[];

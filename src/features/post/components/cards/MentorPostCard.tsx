@@ -50,7 +50,7 @@ export const MentorPostCard: React.FC<MentorPostCardProps> = ({
         {/* Cover Thumbnail */}
         <div className="relative h-44 w-full overflow-hidden bg-gray-100">
           <img
-            src={defaultThumbnail}
+            src={post.coverImage || defaultThumbnail}
             alt={post.title}
             className="w-full h-full object-cover"
           />

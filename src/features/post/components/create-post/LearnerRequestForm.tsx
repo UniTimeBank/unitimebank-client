@@ -8,6 +8,8 @@ import { RichTextEditor } from './RichTextEditor';
 import { DesiredSlotsSelector } from './DesiredSlotsSelector';
 import { useLearnerRequestForm, type LearnerRequestFormState } from '../../hooks';
 import { useGetOnboardingTasksQuery, useGetLoginStreakQuery } from '@/core/api/user/userApi';
+import { useUploadFileDirectMutation } from '@/core/api/upload/uploadApi';
+import { toast } from '@/shared/utils';
 
 export type { LearnerRequestFormState };
 
@@ -51,11 +53,27 @@ export const LearnerRequestForm: React.FC<LearnerRequestFormProps> = ({ onPrevie
     handleSubmit,
   } = useLearnerRequestForm(onPreviewChange);
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const [uploadFileDirect, { isLoading: isUploadingCover }] = useUploadFileDirectMutation();
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const url = URL.createObjectURL(file);
-      setCoverImage(url);
+    if (!file) return;
+    const prevCover = coverImage;
+    const localPreview = URL.createObjectURL(file);
+    setCoverImage(localPreview);
+    try {
+      const uploaded = await uploadFileDirect({
+        file,
+        purpose: 'POST_ATTACHMENT',
+      }).unwrap();
+      setCoverImage(uploaded.secureUrl);
+    } catch (err) {
+      console.error('Failed to upload cover image:', err);
+      setCoverImage(prevCover);
+      toast.error('Tải ảnh bìa thất bại', 'Vui lòng thử lại hoặc chọn ảnh mẫu có sẵn.');
+    } finally {
+      URL.revokeObjectURL(localPreview);
+      e.target.value = '';
     }
   };
 
@@ -99,7 +117,7 @@ export const LearnerRequestForm: React.FC<LearnerRequestFormProps> = ({ onPrevie
         reward: '+10 Credit',
         isDone: Boolean(onboardingData?.scheduleCreated),
         actionLabel: 'Tạo lịch',
-        onAction: () => navigate('/profile', { state: { action: 'CREATE_SCHEDULE' } }),
+        onAction: () => navigate('/manage/schedule?tab=RECURRING'),
       },
       {
         id: 'skills',
@@ -266,13 +284,14 @@ export const LearnerRequestForm: React.FC<LearnerRequestFormProps> = ({ onPrevie
             {coverImage ? (
               <>
                 <img src={coverImage} alt="Cover Preview" className="w-full h-full object-cover" />
-                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                <div className={`absolute inset-0 bg-black/40 ${isUploadingCover ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition-opacity flex items-center justify-center`}>
                   <label className="px-3.5 py-2 bg-white text-gray-900 text-xs font-bold rounded-xl shadow-md cursor-pointer hover:bg-gray-100 flex items-center gap-1.5">
                     <Upload className="w-3.5 h-3.5" />
-                    <span>Tải ảnh khác</span>
+                    <span>{isUploadingCover ? 'Đang tải ảnh lên...' : 'Tải ảnh khác'}</span>
                     <input
                       type="file"
                       accept="image/*"
+                      disabled={isUploadingCover}
                       className="hidden"
                       onChange={handleFileUpload}
                     />

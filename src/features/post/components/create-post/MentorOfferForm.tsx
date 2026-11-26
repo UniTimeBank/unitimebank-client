@@ -17,6 +17,8 @@ import { Button, Input, DateInput, Select } from '@/shared/components/ui';
 import { useMentorSchedule, QuickAddScheduleModal, ALL_DAYS, formatLocalDate } from '@/features/schedule';
 import { useUserSkills } from '@/features/user';
 import { useCreateMentorPostMutation } from '@/core/api/post/postApi';
+import { useUploadFileDirectMutation } from '@/core/api/upload/uploadApi';
+import { toast } from '@/shared/utils';
 import { SessionType, PostScheduleType, SkillCategoryName } from '../../types';
 import { SkillMultiSelectCombobox } from './SkillMultiSelectCombobox';
 import { RichTextEditor } from './RichTextEditor';
@@ -75,6 +77,7 @@ interface MentorOfferFormProps {
 export const MentorOfferForm: React.FC<MentorOfferFormProps> = ({ onPreviewChange }) => {
   const navigate = useNavigate();
   const [createMentorPost, { isLoading }] = useCreateMentorPostMutation();
+  const [uploadFileDirect, { isLoading: isUploadingCover }] = useUploadFileDirectMutation();
 
   const {
     recurringSchedules,
@@ -365,11 +368,25 @@ export const MentorOfferForm: React.FC<MentorOfferFormProps> = ({ onPreviewChang
     };
   }, [scheduleType, startDate, endDate, selectedSlotIds, recurringSchedules, exceptions]);
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const url = URL.createObjectURL(file);
-      setCoverImage(url);
+    if (!file) return;
+    const prevCover = coverImage;
+    const localPreview = URL.createObjectURL(file);
+    setCoverImage(localPreview);
+    try {
+      const uploaded = await uploadFileDirect({
+        file,
+        purpose: 'POST_ATTACHMENT',
+      }).unwrap();
+      setCoverImage(uploaded.secureUrl);
+    } catch (err) {
+      console.error('Failed to upload cover image:', err);
+      setCoverImage(prevCover);
+      toast.error('Tải ảnh bìa thất bại', 'Vui lòng thử lại hoặc chọn ảnh mẫu có sẵn.');
+    } finally {
+      URL.revokeObjectURL(localPreview);
+      e.target.value = '';
     }
   };
 
@@ -500,6 +517,7 @@ export const MentorOfferForm: React.FC<MentorOfferFormProps> = ({ onPreviewChang
         title,
         shortDescription,
         description,
+        coverImage: coverImage && !coverImage.startsWith('blob:') ? coverImage : undefined,
         sessionType: SessionType.BOTH,
         scheduleType: scheduleType as PostScheduleType,
         startDate: scheduleType === 'LIMITED_TIME' ? startDate : undefined,
@@ -632,13 +650,14 @@ export const MentorOfferForm: React.FC<MentorOfferFormProps> = ({ onPreviewChang
               {coverImage ? (
                 <>
                   <img src={coverImage} alt="Cover Preview" className="w-full h-full object-cover" />
-                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                  <div className={`absolute inset-0 bg-black/40 ${isUploadingCover ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition-opacity flex items-center justify-center`}>
                     <label className="px-3.5 py-2 bg-white text-gray-900 text-xs font-bold rounded-xl shadow-md cursor-pointer hover:bg-gray-100 flex items-center gap-1.5">
                       <Upload className="w-3.5 h-3.5" />
-                      <span>Tải ảnh khác</span>
+                      <span>{isUploadingCover ? 'Đang tải ảnh lên...' : 'Tải ảnh khác'}</span>
                       <input
                         type="file"
                         accept="image/*"
+                        disabled={isUploadingCover}
                         className="hidden"
                         onChange={handleFileUpload}
                       />

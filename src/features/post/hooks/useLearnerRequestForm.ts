@@ -202,6 +202,7 @@ export const useLearnerRequestForm = (
         category,
         shortDescription,
         description: goals,
+        coverImage: coverImage && !coverImage.startsWith('blob:') ? coverImage : undefined,
         sessionType,
         expectedDurationMinutes: Number(durationMinutes) || 60,
         desiredSlots,
