@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Calendar, Repeat, CalendarOff, Clock } from 'lucide-react';
 import { useMentorSchedule } from '../hooks/useMentorSchedule';
 import { MyScheduleAgendaTab } from './MyScheduleAgendaTab';
@@ -8,8 +9,20 @@ import { useGetMyBookingsQuery, BookingStatus } from '@/core/api/booking/booking
 
 export type ScheduleTabType = 'AGENDA' | 'RECURRING' | 'EXCEPTIONS';
 
+const VALID_TABS: ScheduleTabType[] = ['AGENDA', 'RECURRING', 'EXCEPTIONS'];
+
 export const MentorScheduleManager: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<ScheduleTabType>('AGENDA');
+  const [searchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab')?.toUpperCase() as ScheduleTabType | undefined;
+  const [activeTab, setActiveTab] = useState<ScheduleTabType>(
+    tabParam && VALID_TABS.includes(tabParam) ? tabParam : 'AGENDA',
+  );
+
+  useEffect(() => {
+    if (tabParam && VALID_TABS.includes(tabParam)) {
+      setActiveTab(tabParam);
+    }
+  }, [tabParam]);
 
   // Query confirmed bookings count
   const { data: bookingsData } = useGetMyBookingsQuery(undefined, {

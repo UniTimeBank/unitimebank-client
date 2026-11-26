@@ -30,6 +30,10 @@ export const CreditTasksModal: React.FC<CreditTasksModalProps> = ({
 
   const handleTaskAction = (actionType: 'EDIT_PROFILE' | 'CREATE_SCHEDULE' | 'ADD_SKILL') => {
     onClose();
+    if (actionType === 'CREATE_SCHEDULE') {
+      navigate('/manage/schedule?tab=RECURRING');
+      return;
+    }
     if (location.pathname === '/profile') {
       if (onActionClick) {
         onActionClick(actionType);
@@ -37,8 +41,6 @@ export const CreditTasksModal: React.FC<CreditTasksModalProps> = ({
         // Fallback for profile page direct action
         if (actionType === 'EDIT_PROFILE') {
           window.scrollTo({ top: 0, behavior: 'smooth' });
-        } else if (actionType === 'CREATE_SCHEDULE') {
-          document.getElementById('schedule-section')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         } else if (actionType === 'ADD_SKILL') {
           document.getElementById('skills-section')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
