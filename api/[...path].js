@@ -12,7 +12,7 @@ export default async function handler(req, res) {
 
   const pathPart = urlObj.pathname.replace(/^\/api\/?/, '');
   const searchPart = urlObj.search;
-  const targetUrl = `http://34.87.134.73/api/${pathPart}${searchPart}`;
+  const targetUrl = `http://20.187.144.121/api/${pathPart}${searchPart}`;
 
   try {
     const headers = {};

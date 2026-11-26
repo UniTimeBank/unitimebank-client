@@ -24,7 +24,7 @@ export default async function handler(req, res) {
   targetPath = targetPath.replace(/^\/+/, '');
 
   const searchPart = urlObj.search; // Contains all original query parameters
-  const targetUrl = `http://34.87.134.73/api/${targetPath}${searchPart}`;
+  const targetUrl = `http://20.187.144.121/api/${targetPath}${searchPart}`;
 
   try {
     const headers = {};
