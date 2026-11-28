@@ -1002,19 +1002,31 @@ export const GroupRoomPage: React.FC = () => {
             publishControlEvent({ action: 'STOP_SCREEN_SHARE', targetUserId: id });
             toast.success('Đã tắt chia sẻ màn hình của thành viên');
           }}
-          onKickParticipant={(id, reason) => {
-            publishControlEvent({ action: 'KICK', targetUserId: id, reason });
-            if (tokenData?.roomId || roomId) {
-              kickParticipantApi({ roomId: tokenData?.roomId || roomId || '', participantId: id, reason }).catch(() => {});
+          onKickParticipant={async (id, reason) => {
+            const activeRoomId = tokenData?.roomId || roomId || '';
+            if (activeRoomId) {
+              try {
+                await kickParticipantApi({ roomId: activeRoomId, participantId: id, reason }).unwrap();
+              } catch (err) {
+                console.error('kickParticipantApi failed:', err);
+              }
             }
+            publishControlEvent({ action: 'KICK', targetUserId: id, reason });
             socketHelper.kickParticipant(id, reason);
             toast.success('Đã mời thành viên ra khỏi phòng');
           }}
-          onBlockParticipant={(id, reason) => {
-            publishControlEvent({ action: 'BLOCK', targetUserId: id, reason });
-            if (tokenData?.roomId || roomId) {
-              blockParticipantApi({ roomId: tokenData?.roomId || roomId || '', participantId: id, reason }).catch(() => {});
+          onBlockParticipant={async (id, reason) => {
+            const activeRoomId = tokenData?.roomId || roomId || '';
+            if (activeRoomId) {
+              try {
+                await blockParticipantApi({ roomId: activeRoomId, participantId: id, reason }).unwrap();
+              } catch (err) {
+                console.error('blockParticipantApi failed:', err);
+                toast.error('Không thể lưu lệnh cấm lên máy chủ. Vui lòng thử lại.');
+                return;
+              }
             }
+            publishControlEvent({ action: 'BLOCK', targetUserId: id, reason });
             socketHelper.blockParticipant(id, reason);
             toast.success('Đã cấm vĩnh viễn thành viên khỏi phòng học');
           }}

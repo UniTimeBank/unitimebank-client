@@ -38,6 +38,12 @@ export const getBookingSocket = () => {
 };
 
 export const connectBookingSocket = async () => {
+  const rawApiUrl = import.meta.env.VITE_API_URL || "http://localhost:3000/api";
+  // Trên Vercel production (VITE_API_URL='/api'), serverless proxy không hỗ trợ WebSocket
+  if (!rawApiUrl.startsWith("http") && window.location.hostname.endsWith("vercel.app")) {
+    throw new Error("WebSocket proxy không khả dụng trên Vercel");
+  }
+
   const socket = getBookingSocket();
   if (socket.connected) return socket;
 
@@ -46,7 +52,7 @@ export const connectBookingSocket = async () => {
     const timeoutId = window.setTimeout(() => {
       cleanup();
       reject(new Error("Kết nối chat realtime quá thời gian chờ"));
-    }, 10000);
+    }, 3000);
 
     const handleConnect = () => {
       cleanup();

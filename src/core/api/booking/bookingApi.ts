@@ -252,24 +252,65 @@ export const bookingApi = baseApi.injectEndpoints({
           socket.off("booking-message:new", handleMessage);
           socket.off("booking-typing:changed", handleTyping);
         } catch {
-          return;
+          // Fallback nhẹ chỉ chạy khi Socket.IO không kết nối được (ví dụ môi trường HTTPS không có WSS)
+          let stopped = false;
+          const intervalId = window.setInterval(async () => {
+            if (stopped) return;
+            try {
+              const token = localStorage.getItem("accessToken");
+              const rawApiUrl = import.meta.env.VITE_API_URL || "/api";
+              const res = await fetch(`${rawApiUrl}/bookings/${bookingId}/messages`, {
+                headers: token ? { Authorization: `Bearer ${token}` } : {},
+              });
+              if (!res.ok) return;
+              const json = await res.json();
+              const freshItems: BookingMessage[] = Array.isArray(json)
+                ? json
+                : Array.isArray(json?.items)
+                  ? json.items
+                  : [];
+              updateCachedData((draft) => {
+                freshItems.forEach((msg) => {
+                  if (!draft.items.some((item) => item.id === msg.id)) {
+                    draft.items.push(msg);
+                  }
+                });
+              });
+            } catch {
+              // ignore transient poll error
+            }
+          }, 2500);
+          await cacheEntryRemoved;
+          stopped = true;
+          window.clearInterval(intervalId);
         }
       },
     }),
 
-    // 11. Gửi tin nhắn trao đổi trong buổi học (ưu tiên HTTP REST để hoạt động ổn định trên cả Vercel & local)
+    // 11. Gửi tin nhắn trao đổi trong buổi học (ưu tiên Socket.IO realtime, tự fallback HTTP REST nếu không có WS)
     sendBookingMessage: builder.mutation<
       BookingMessage,
       SendBookingMessagePayload
     >({
       queryFn: async ({ bookingId, ...body }, _api, _extraOptions, baseQuery) => {
-        const res = await baseQuery({
-          url: `/bookings/${bookingId}/messages`,
-          method: "POST",
-          body,
-        });
-        if (res.error) return { error: res.error };
-        return { data: res.data as BookingMessage };
+        try {
+          const data = await emitBookingSocketEvent<BookingMessage>(
+            "booking-message:send",
+            {
+              bookingId,
+              ...body,
+            },
+          );
+          return { data };
+        } catch {
+          const res = await baseQuery({
+            url: `/bookings/${bookingId}/messages`,
+            method: "POST",
+            body,
+          });
+          if (res.error) return { error: res.error };
+          return { data: res.data as BookingMessage };
+        }
       },
       async onQueryStarted({ bookingId }, { dispatch, queryFulfilled }) {
         try {

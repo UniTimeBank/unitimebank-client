@@ -41,10 +41,38 @@ export const InRoomChatPanel: React.FC<InRoomChatPanelProps> = ({
 }) => {
   const [inputText, setInputText] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [lightboxImage, setLightboxImage] = useState<{ url: string; name?: string } | null>(null);
+  const [downloadingUrl, setDownloadingUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   const [uploadFileDirect, { isLoading: isUploading }] = useUploadFileDirectMutation();
+
+  const handleDownloadFile = async (url: string, fileName: string) => {
+    if (!url || downloadingUrl === url) return;
+    setDownloadingUrl(url);
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const blob = await response.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = fileName || 'tai-lieu';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+    } catch {
+      // Fallback: Cloudinary fl_attachment or direct open
+      const fallbackUrl = url.includes('/upload/')
+        ? url.replace('/upload/', '/upload/fl_attachment/')
+        : url;
+      window.open(fallbackUrl, '_blank', 'noopener,noreferrer');
+    } finally {
+      setDownloadingUrl(null);
+    }
+  };
 
   useEffect(() => {
     if (isOpen) {
@@ -215,11 +243,9 @@ export const InRoomChatPanel: React.FC<InRoomChatPanelProps> = ({
                   {hasAttachment && (
                     <div className={displayContent ? 'mb-2' : ''}>
                       {isImage && effectiveAttachmentUrl ? (
-                        <a
-                          href={effectiveAttachmentUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="block rounded-xl overflow-hidden group relative bg-black/5"
+                        <div
+                          onClick={() => setLightboxImage({ url: effectiveAttachmentUrl!, name: cleanFileName })}
+                          className="block rounded-xl overflow-hidden group relative bg-black/5 cursor-zoom-in"
                         >
                           <img
                             src={effectiveAttachmentUrl}
@@ -231,14 +257,13 @@ export const InRoomChatPanel: React.FC<InRoomChatPanelProps> = ({
                               Phóng to
                             </span>
                           </div>
-                        </a>
+                        </div>
                       ) : (
-                        <a
-                          href={effectiveAttachmentUrl || '#'}
-                          target={effectiveAttachmentUrl ? '_blank' : undefined}
-                          rel="noopener noreferrer"
-                          download={cleanFileName}
-                          className={`flex items-center gap-2.5 p-2.5 rounded-xl border transition-all ${
+                        <button
+                          type="button"
+                          onClick={() => effectiveAttachmentUrl && handleDownloadFile(effectiveAttachmentUrl, cleanFileName)}
+                          disabled={!effectiveAttachmentUrl || downloadingUrl === effectiveAttachmentUrl}
+                          className={`w-full text-left flex items-center gap-2.5 p-2.5 rounded-xl border transition-all cursor-pointer disabled:opacity-60 ${
                             isMe
                               ? 'bg-white/10 hover:bg-white/20 border-white/20 text-white'
                               : 'bg-white hover:bg-slate-50 border-slate-200/90 text-slate-800'
@@ -252,13 +277,17 @@ export const InRoomChatPanel: React.FC<InRoomChatPanelProps> = ({
                               {cleanFileName}
                             </p>
                             <p className={`text-[10px] ${isMe ? 'text-white/80' : 'text-slate-500'}`}>
-                              Nhấn để tải về
+                              {downloadingUrl === effectiveAttachmentUrl ? 'Đang tải xuống...' : 'Nhấn để tải về'}
                             </p>
                           </div>
                           <div className={`p-1.5 rounded-lg shrink-0 ${isMe ? 'bg-white/20' : 'bg-slate-100'}`}>
-                            <Download className="w-3.5 h-3.5" />
+                            {downloadingUrl === effectiveAttachmentUrl ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Download className="w-3.5 h-3.5" />
+                            )}
                           </div>
-                        </a>
+                        </button>
                       )}
                     </div>
                   )}
@@ -348,6 +377,46 @@ export const InRoomChatPanel: React.FC<InRoomChatPanelProps> = ({
           </button>
         </div>
       </form>
+
+      {/* In-app Image Lightbox Modal (không mở tab mới) */}
+      {lightboxImage && (
+        <div
+          onClick={() => setLightboxImage(null)}
+          className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4 backdrop-blur-xs animate-in fade-in duration-150 cursor-zoom-out"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-w-4xl max-h-[90vh] flex flex-col items-center cursor-default"
+          >
+            <div className="absolute -top-11 right-0 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => handleDownloadFile(lightboxImage.url, lightboxImage.name || 'image.png')}
+                title="Tải ảnh về"
+                className="p-1.5 rounded-full bg-white/20 hover:bg-white/35 text-white transition-colors cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setLightboxImage(null)}
+                title="Đóng"
+                className="p-1.5 rounded-full bg-white/20 hover:bg-white/35 text-white transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <img
+              src={lightboxImage.url}
+              alt={lightboxImage.name || 'Ảnh chi tiết'}
+              className="max-h-[82vh] max-w-full rounded-2xl object-contain shadow-2xl"
+            />
+            {lightboxImage.name && (
+              <p className="text-xs text-white/80 font-medium mt-2">{lightboxImage.name}</p>
+            )}
+          </div>
+        </div>
+      )}
     </aside>
   );
 };
