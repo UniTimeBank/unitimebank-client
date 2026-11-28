@@ -208,6 +208,7 @@ export const GroupRoomPage: React.FC = () => {
     toggleScreenShare,
     switchAudioDevice,
     switchVideoDevice,
+    publishChatMessage,
     disconnect,
   } = useLiveKitRoom({
     wsUrl: tokenData?.livekitWsUrl,
@@ -217,14 +218,34 @@ export const GroupRoomPage: React.FC = () => {
     initialCameraEnabled: preJoinSettings.isCameraEnabled,
     preferredAudioDeviceId: preJoinSettings.audioDeviceId,
     preferredVideoDeviceId: preJoinSettings.videoDeviceId,
-    onParticipantConnected: () => {
+    onDataReceived: (msg) => {
+      addMessage(msg);
+    },
+    onParticipantConnected: (participant) => {
       if (isHost) {
         refetchStats();
+      } else if (tokenData?.mentorId && participant.identity === tokenData.mentorId) {
+        if (hostDisconnectedAtRef.current !== null) {
+          toast.success('Chủ phòng đã trở lại! Buổi học tiếp tục.');
+        }
+        hostDisconnectedAtRef.current = null;
+        setSocketHostPresent(true);
+        setHostAbsentSecondsRemaining(300);
       }
     },
-    onParticipantDisconnected: () => {
+    onParticipantDisconnected: (participant) => {
       if (isHost) {
         refetchStats();
+      } else if (tokenData?.mentorId && participant.identity === tokenData.mentorId) {
+        setSocketHostPresent(false);
+        if (hostDisconnectedAtRef.current === null) {
+          hostDisconnectedAtRef.current = Date.now();
+          setHostAbsentSecondsRemaining(300);
+          toast.warning(
+            'Chủ phòng tạm vắng mặt',
+            'Thời gian tính phí đã tạm dừng. Phòng sẽ tự đóng sau 5 phút nếu chủ phòng không quay lại.',
+          );
+        }
       }
     },
     onDisconnected: () => {
@@ -817,6 +838,11 @@ export const GroupRoomPage: React.FC = () => {
               <ScreenShareView
                 screenTrack={screenShareTrack.track}
                 participantIdentity={screenShareTrack.participantIdentity}
+                participantName={
+                  screenShareTrack.participantIdentity === authUser?.id
+                    ? displayName
+                    : screenShareTrack.participantName
+                }
               />
             </div>
           ) : (
@@ -851,6 +877,7 @@ export const GroupRoomPage: React.FC = () => {
               sentAt: new Date().toISOString(),
             };
             addMessage(newMsg);
+            publishChatMessage(newMsg);
             socketHelper.sendMessage(content, displayName, avatarUrl);
           }}
         />
