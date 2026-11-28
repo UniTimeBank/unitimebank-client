@@ -863,22 +863,33 @@ export const GroupRoomPage: React.FC = () => {
         {/* Chat Sidebar */}
         <InRoomChatPanel
           isOpen={isChatOpen}
+          roomId={tokenData?.roomId || roomId}
           messages={messages}
           currentUserId={authUser?.id}
           onClose={closeChat}
-          onSendMessage={(content) => {
+          onSendMessage={(content, attachmentUrl, attachmentName, attachmentAsset) => {
             const newMsg: InRoomChatMessage = {
               id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-              roomId: roomId || '',
+              roomId: tokenData?.roomId || roomId || '',
               senderId: authUser?.id || '',
               senderName: displayName,
               senderAvatar: avatarUrl,
-              content,
+              content: content || (attachmentName ? `Đã gửi tệp: ${attachmentName}` : ''),
+              attachmentUrl,
+              attachmentName,
               sentAt: new Date().toISOString(),
             };
             addMessage(newMsg);
             publishChatMessage(newMsg);
-            socketHelper.sendMessage(content, displayName, avatarUrl);
+            socketHelper.sendMessage(
+              content,
+              displayName,
+              avatarUrl,
+              attachmentUrl,
+              attachmentName,
+              attachmentAsset?.publicId,
+              attachmentAsset?.resourceType,
+            );
           }}
         />
 

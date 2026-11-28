@@ -10,6 +10,7 @@ export interface DirectUploadRequest {
   file: File;
   purpose: DirectUploadPurpose;
   bookingId?: string;
+  roomId?: string;
 }
 
 export interface DirectUploadAsset {
@@ -46,7 +47,7 @@ export const uploadApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     uploadFileDirect: builder.mutation<DirectUploadAsset, DirectUploadRequest>({
       queryFn: async (
-        { file, purpose, bookingId },
+        { file, purpose, bookingId, roomId },
         _api,
         _extraOptions,
         baseQuery,
@@ -57,6 +58,7 @@ export const uploadApi = baseApi.injectEndpoints({
           body: {
             purpose,
             bookingId,
+            roomId,
             fileName: file.name,
             mimeType: file.type || "application/octet-stream",
             fileSize: file.size,

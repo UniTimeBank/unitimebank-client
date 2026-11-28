@@ -1,24 +1,50 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { X, Send, MessageSquare } from 'lucide-react';
+import {
+  X,
+  Send,
+  MessageSquare,
+  Paperclip,
+  FileText,
+  Download,
+  Loader2,
+  Image as ImageIcon,
+  FileArchive,
+  FileCode,
+  File,
+} from 'lucide-react';
 import type { InRoomChatMessage } from '../../types';
+import { useUploadFileDirectMutation } from '@/core/api/upload';
+import type { DirectUploadAsset } from '@/core/api/upload';
+import { toast } from '@/shared/utils';
 
 interface InRoomChatPanelProps {
   isOpen: boolean;
+  roomId?: string;
   messages: InRoomChatMessage[];
   currentUserId?: string;
   onClose: () => void;
-  onSendMessage: (content: string) => void;
+  onSendMessage: (
+    content: string,
+    attachmentUrl?: string,
+    attachmentName?: string,
+    attachmentAsset?: DirectUploadAsset,
+  ) => void;
 }
 
 export const InRoomChatPanel: React.FC<InRoomChatPanelProps> = ({
   isOpen,
+  roomId,
   messages,
   currentUserId,
   onClose,
   onSendMessage,
 }) => {
   const [inputText, setInputText] = useState('');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+
+  const [uploadFileDirect, { isLoading: isUploading }] = useUploadFileDirectMutation();
 
   useEffect(() => {
     if (isOpen) {
@@ -26,11 +52,93 @@ export const InRoomChatPanel: React.FC<InRoomChatPanelProps> = ({
     }
   }, [messages, isOpen]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 10 * 1024 * 1024) {
+        toast.error('Kích thước tệp không được vượt quá 10MB');
+        return;
+      }
+      setSelectedFile(file);
+    }
+  };
+
+  const handleRemoveFile = () => {
+    setSelectedFile(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!inputText.trim()) return;
-    onSendMessage(inputText.trim());
+    if (!inputText.trim() && !selectedFile) return;
+
+    let attachmentUrl: string | undefined;
+    let attachmentName: string | undefined;
+    let attachmentAsset: DirectUploadAsset | undefined;
+
+    if (selectedFile) {
+      try {
+        const uploadRes = await uploadFileDirect({
+          roomId: roomId || 'group-room',
+          file: selectedFile,
+          purpose: 'CHAT_ATTACHMENT',
+        }).unwrap();
+        attachmentUrl = uploadRes.secureUrl;
+        attachmentName = uploadRes.originalFilename || selectedFile.name;
+        attachmentAsset = uploadRes;
+      } catch (err) {
+        console.error('Upload group chat attachment failed:', err);
+        toast.error('Không thể tải lên tệp đính kèm. Vui lòng thử lại.');
+        return;
+      }
+    }
+
+    onSendMessage(inputText.trim(), attachmentUrl, attachmentName, attachmentAsset);
     setInputText('');
+    setSelectedFile(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const formatFileName = (rawName?: string) => {
+    if (!rawName) return 'Tài liệu đính kèm';
+    let str = rawName.replace(/^[0-9a-fA-F-]{36}_/, '');
+    try {
+      for (let i = 0; i < 2; i++) {
+        if (/[\u00C2-\u00C3\u00E1\u00BA\u00BB]/.test(str)) {
+          const decoded = decodeURIComponent(escape(str));
+          if (decoded && decoded !== str) {
+            str = decoded;
+          }
+        }
+      }
+    } catch {}
+    return str;
+  };
+
+  const isImageUrl = (url?: string, name?: string) => {
+    const checkStr = `${url || ''} ${name || ''}`;
+    return (
+      checkStr.match(/\.(jpeg|jpg|gif|png|webp)($|\?)/i) != null ||
+      checkStr.includes('/image/upload/')
+    );
+  };
+
+  const getFileIcon = (fileName?: string) => {
+    const ext = (fileName || '').split('.').pop()?.toLowerCase();
+    if (['zip', 'rar', '7z', 'tar', 'gz'].includes(ext || '')) {
+      return <FileArchive className="w-5 h-5 text-amber-500 shrink-0" />;
+    }
+    if (['py', 'java', 'cpp', 'c', 'cs', 'js', 'ts', 'html', 'css', 'json', 'sql'].includes(ext || '')) {
+      return <FileCode className="w-5 h-5 text-purple-500 shrink-0" />;
+    }
+    if (['pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'txt'].includes(ext || '')) {
+      return <FileText className="w-5 h-5 text-rose-500 shrink-0" />;
+    }
+    return <File className="w-5 h-5 text-sky-500 shrink-0" />;
   };
 
   if (!isOpen) return null;
@@ -38,7 +146,7 @@ export const InRoomChatPanel: React.FC<InRoomChatPanelProps> = ({
   return (
     <aside className="w-80 md:w-96 bg-white border-l border-slate-200 flex flex-col h-full z-20 shadow-xl transition-all duration-300">
       {/* Header */}
-      <div className="h-16 px-4 border-b border-slate-100 flex items-center justify-between">
+      <div className="h-16 px-4 border-b border-slate-100 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2 text-slate-800 font-bold text-sm">
           <MessageSquare className="w-4 h-4 text-primary-700" />
           <span>Trò chuyện trong phòng</span>
@@ -57,11 +165,36 @@ export const InRoomChatPanel: React.FC<InRoomChatPanelProps> = ({
           <div className="h-full flex flex-col items-center justify-center text-slate-400 text-xs text-center p-4">
             <span className="text-3xl mb-2">💬</span>
             <p className="font-semibold text-slate-600">Chưa có tin nhắn nào.</p>
-            <p className="mt-1">Gửi tin nhắn để trao đổi cùng nhau!</p>
+            <p className="mt-1">Gửi tin nhắn, hình ảnh hoặc tài liệu để trao đổi cùng nhau!</p>
           </div>
         ) : (
           messages.map((msg, index) => {
             const isMe = msg.senderId === currentUserId;
+            let displayContent = msg.content || '';
+            let effectiveAttachmentUrl = msg.attachmentUrl || (msg as any).fileUrl;
+            let effectiveAttachmentName = msg.attachmentName || (msg as any).fileName;
+
+            if (!effectiveAttachmentUrl) {
+              if (
+                displayContent.startsWith('http://') ||
+                displayContent.startsWith('https://') ||
+                displayContent.startsWith('/uploads/')
+              ) {
+                effectiveAttachmentUrl = displayContent;
+                effectiveAttachmentName = displayContent.split('/').pop();
+                displayContent = '';
+              } else if (displayContent.startsWith('Đã gửi tệp: ')) {
+                effectiveAttachmentName = displayContent.replace('Đã gửi tệp: ', '').trim();
+                displayContent = '';
+              }
+            } else if (displayContent.startsWith('Đã gửi tệp: ')) {
+              displayContent = '';
+            }
+
+            const hasAttachment = Boolean(effectiveAttachmentUrl || effectiveAttachmentName);
+            const isImage = isImageUrl(effectiveAttachmentUrl, effectiveAttachmentName);
+            const cleanFileName = formatFileName(effectiveAttachmentName);
+
             return (
               <div
                 key={msg.id || index}
@@ -73,13 +206,68 @@ export const InRoomChatPanel: React.FC<InRoomChatPanelProps> = ({
                   </span>
                 )}
                 <div
-                  className={`max-w-[85%] px-3.5 py-2 rounded-2xl text-xs md:text-sm break-words shadow-2xs ${
+                  className={`max-w-[88%] px-3.5 py-2.5 rounded-2xl text-xs md:text-sm break-words shadow-2xs overflow-hidden ${
                     isMe
                       ? 'bg-primary-700 text-white rounded-br-none'
                       : 'bg-slate-100 text-slate-800 rounded-bl-none border border-slate-200/60'
                   }`}
                 >
-                  {msg.content}
+                  {hasAttachment && (
+                    <div className={displayContent ? 'mb-2' : ''}>
+                      {isImage && effectiveAttachmentUrl ? (
+                        <a
+                          href={effectiveAttachmentUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="block rounded-xl overflow-hidden group relative bg-black/5"
+                        >
+                          <img
+                            src={effectiveAttachmentUrl}
+                            alt={cleanFileName}
+                            className="max-h-52 w-full rounded-xl object-cover hover:scale-[1.02] transition-transform duration-200"
+                          />
+                          <div className="absolute inset-0 bg-black/0 group-hover:bg-black/15 transition-colors flex items-center justify-center">
+                            <span className="opacity-0 group-hover:opacity-100 transition-opacity bg-black/60 text-white text-[10px] font-medium px-2 py-1 rounded-md">
+                              Phóng to
+                            </span>
+                          </div>
+                        </a>
+                      ) : (
+                        <a
+                          href={effectiveAttachmentUrl || '#'}
+                          target={effectiveAttachmentUrl ? '_blank' : undefined}
+                          rel="noopener noreferrer"
+                          download={cleanFileName}
+                          className={`flex items-center gap-2.5 p-2.5 rounded-xl border transition-all ${
+                            isMe
+                              ? 'bg-white/10 hover:bg-white/20 border-white/20 text-white'
+                              : 'bg-white hover:bg-slate-50 border-slate-200/90 text-slate-800'
+                          }`}
+                        >
+                          <div className="p-2 rounded-lg bg-white shadow-2xs shrink-0">
+                            {getFileIcon(cleanFileName)}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-bold truncate max-w-[160px]">
+                              {cleanFileName}
+                            </p>
+                            <p className={`text-[10px] ${isMe ? 'text-white/80' : 'text-slate-500'}`}>
+                              Nhấn để tải về
+                            </p>
+                          </div>
+                          <div className={`p-1.5 rounded-lg shrink-0 ${isMe ? 'bg-white/20' : 'bg-slate-100'}`}>
+                            <Download className="w-3.5 h-3.5" />
+                          </div>
+                        </a>
+                      )}
+                    </div>
+                  )}
+
+                  {displayContent && (
+                    <p className="whitespace-pre-wrap break-words leading-relaxed">
+                      {displayContent}
+                    </p>
+                  )}
                 </div>
                 <span className="text-[10px] text-slate-400 mt-1 px-1">
                   {msg.sentAt
@@ -96,22 +284,67 @@ export const InRoomChatPanel: React.FC<InRoomChatPanelProps> = ({
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Message Input */}
-      <form onSubmit={handleSubmit} className="p-3 border-t border-slate-100 bg-slate-50/50">
+      {/* Selected File Preview */}
+      {selectedFile && (
+        <div className="mx-3 mb-2 p-2 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-between text-xs text-slate-700 shrink-0">
+          <div className="flex items-center gap-2 truncate">
+            {selectedFile.type.startsWith('image/') ? (
+              <ImageIcon className="w-4 h-4 text-emerald-600 shrink-0" />
+            ) : (
+              <FileText className="w-4 h-4 text-primary-600 shrink-0" />
+            )}
+            <span className="truncate font-medium text-[11px]">{selectedFile.name}</span>
+            <span className="text-[10px] text-slate-400 shrink-0">
+              ({(selectedFile.size / 1024).toFixed(0)} KB)
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={handleRemoveFile}
+            className="text-slate-400 hover:text-rose-500 p-0.5 rounded-full hover:bg-slate-200 transition-colors cursor-pointer ml-1"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Message & Attachment Input */}
+      <form onSubmit={handleSubmit} className="p-3 border-t border-slate-100 bg-slate-50/50 shrink-0">
+        <input
+          type="file"
+          ref={fileInputRef}
+          onChange={handleFileChange}
+          className="hidden"
+          accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.rar,.txt,.py,.java,.js,.ts,.cpp,.c,.sql,.json"
+        />
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={isUploading}
+            title="Đính kèm hình ảnh hoặc tài liệu"
+            className="p-2.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-500 hover:text-primary-700 disabled:opacity-50 rounded-xl transition-all shadow-2xs cursor-pointer shrink-0"
+          >
+            <Paperclip className="w-4 h-4" />
+          </button>
           <input
             type="text"
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
-            placeholder="Nhập tin nhắn..."
+            disabled={isUploading}
+            placeholder="Nhập tin nhắn hoặc đính kèm..."
             className="flex-1 bg-white border border-slate-200 rounded-xl px-3.5 py-2 text-xs md:text-sm text-slate-900 placeholder:text-slate-400 placeholder:font-normal focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 transition-all shadow-2xs"
           />
           <button
             type="submit"
-            disabled={!inputText.trim()}
-            className="p-2.5 bg-primary-700 hover:bg-primary-800 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl transition-all shadow-xs cursor-pointer"
+            disabled={(!inputText.trim() && !selectedFile) || isUploading}
+            className="p-2.5 bg-primary-700 hover:bg-primary-800 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl transition-all shadow-xs cursor-pointer shrink-0"
           >
-            <Send className="w-4 h-4" />
+            {isUploading ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Send className="w-4 h-4" />
+            )}
           </button>
         </div>
       </form>
