@@ -5,25 +5,34 @@ import type { UserSkill } from '../../types';
 import { RegisteredSkillsSection } from './RegisteredSkillsSection';
 
 interface PublicProfileHeaderProps {
+  profileUserId?: string;
   userName: string;
   avatarUrl: string;
   bio: string;
   skills: UserSkill[];
   isLiked: boolean;
   onToggleLike: () => void;
+  showFollowButton?: boolean;
+  isFollowLoading?: boolean;
   persona?: 'MENTOR' | 'LEARNER';
 }
 
 export const PublicProfileHeader: React.FC<PublicProfileHeaderProps> = ({
+  profileUserId,
   userName,
   avatarUrl,
   bio,
   skills,
   isLiked,
   onToggleLike,
+  showFollowButton = true,
+  isFollowLoading = false,
   persona = 'MENTOR',
 }) => {
   const [avatarError, setAvatarError] = React.useState(false);
+  React.useEffect(() => {
+    setAvatarError(false);
+  }, [avatarUrl]);
   const isMentor = persona === 'MENTOR';
   return (
     <div className="bg-white rounded-3xl p-6 sm:p-7 border border-primary-100/80 shadow-xs relative space-y-6">
@@ -56,7 +65,10 @@ export const PublicProfileHeader: React.FC<PublicProfileHeaderProps> = ({
                 type="button"
                 onClick={() => {
                   if (navigator.clipboard) {
-                    navigator.clipboard.writeText(window.location.href);
+                    const shareUrl = profileUserId
+                      ? `${window.location.origin}/profile/${profileUserId}`
+                      : window.location.href;
+                    navigator.clipboard.writeText(shareUrl);
                     toast.success('Đã sao chép liên kết hồ sơ!');
                   }
                 }}
@@ -66,18 +78,22 @@ export const PublicProfileHeader: React.FC<PublicProfileHeaderProps> = ({
                 <Share2 className="w-4 h-4 text-gray-500" />
               </button>
 
-              <button
-                type="button"
-                onClick={onToggleLike}
-                className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
-                  isLiked
-                    ? 'border-red-200 bg-red-50 text-red-500'
-                    : 'border-gray-200 text-gray-500 hover:bg-gray-50'
-                }`}
-                title={isLiked ? 'Bỏ yêu thích' : 'Yêu thích người dạy này'}
-              >
-                <Heart className={`w-4 h-4 ${isLiked ? 'fill-red-500 text-red-500' : ''}`} />
-              </button>
+              {showFollowButton && (
+                <button
+                  type="button"
+                  onClick={onToggleLike}
+                  disabled={isFollowLoading}
+                  className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer disabled:opacity-60 ${
+                    isLiked
+                      ? 'border-red-200 bg-red-50 text-red-500'
+                      : 'border-gray-200 text-gray-500 hover:bg-gray-50'
+                  }`}
+                  title={isLiked ? 'Đang theo dõi (nhấn để bỏ theo dõi)' : 'Theo dõi người dùng này'}
+                  aria-label={isLiked ? 'Bỏ theo dõi' : 'Theo dõi'}
+                >
+                  <Heart className={`w-4 h-4 ${isLiked ? 'fill-red-500 text-red-500' : ''}`} />
+                </button>
+              )}
             </div>
           </div>
 

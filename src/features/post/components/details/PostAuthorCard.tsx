@@ -25,7 +25,7 @@ export const PostAuthorCard: React.FC<PostAuthorCardProps> = ({
   authorName,
   authorAvatar,
   trustScore = 98,
-  badgeText = 'TOP 5% MENTOR',
+  badgeText,
   roleSubtitle,
   bio,
 }) => {

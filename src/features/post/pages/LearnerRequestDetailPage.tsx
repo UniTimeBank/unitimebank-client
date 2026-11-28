@@ -197,7 +197,6 @@ export const LearnerRequestDetailPage: React.FC = () => {
               authorName={learnerName}
               authorAvatar={learnerProfile?.avatarUrl || request.learnerAvatar}
               trustScore={trustScore}
-              badgeText="HỌC VIÊN TÍCH CỰC"
               roleSubtitle={learnerProfile?.bio || 'Học viên tìm kiếm người hướng dẫn 1-1 trên UniTimeBank'}
             />
 

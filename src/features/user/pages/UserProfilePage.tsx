@@ -20,7 +20,14 @@ import {
 } from '../components';
 import { TrustScoreHistoryModal } from '@/features/moderation';
 import { useUserProfile, useUserSkills, useDailyCheckin } from '../hooks';
-import { useGetPublicProfileQuery } from '@/core/api/user/userApi';
+import {
+  useGetPublicProfileQuery,
+  useGetFollowingQuery,
+  useFollowUserMutation,
+  useUnfollowUserMutation,
+} from '@/core/api/user/userApi';
+import { useAppSelector } from '@/shared/hooks';
+import { selectCurrentUser } from '@/core/store';
 
 import LogoImage from '@/assets/images/Logo.png';
 
@@ -33,6 +40,10 @@ export const UserProfilePage: React.FC = () => {
   const { skills, addSkill, deleteSkill } = useUserSkills();
   const { currentStreak, hasCheckedInToday, rewardMessage, checkin, isCheckinLoading } = useDailyCheckin();
 
+  const authUser = useAppSelector(selectCurrentUser);
+  const currentUserId =
+    profile?.userId || authUser?.id || (authUser as { userId?: string } | undefined)?.userId;
+
   // Detect if viewing another user's public profile
   const isOtherUser = Boolean(
     userId && userId !== profile?.userId && userId !== profile?.id,
@@ -42,6 +53,23 @@ export const UserProfilePage: React.FC = () => {
     userId || '',
     { skip: !isOtherUser },
   );
+
+  const { data: followingData } = useGetFollowingQuery(currentUserId || '', {
+    skip: !currentUserId || !isOtherUser,
+  });
+  const isFollowingTarget = Boolean(
+    isOtherUser &&
+      userId &&
+      followingData?.following?.some((u) => String(u.id) === String(userId)),
+  );
+  const [followUser, { isLoading: isFollowLoading }] = useFollowUserMutation();
+  const [unfollowUser, { isLoading: isUnfollowLoading }] = useUnfollowUserMutation();
+  const isTogglingFollow = isFollowLoading || isUnfollowLoading;
+
+  const shareUserId = isOtherUser ? userId : profile?.userId || profile?.id;
+  const shareProfileUrl = shareUserId
+    ? `${window.location.origin}/profile/${shareUserId}`
+    : window.location.href;
 
   // 2 View Modes: 'MYSELF' (Student Dashboard / My Profile) vs 'PUBLIC' (Mentor Profile / How Others See Me)
   const [viewMode, setViewMode] = useState<'MYSELF' | 'PUBLIC'>(
@@ -55,7 +83,6 @@ export const UserProfilePage: React.FC = () => {
   const [isAddSkillModalOpen, setIsAddSkillModalOpen] = useState(false);
   const [isCreditTasksOpen, setIsCreditTasksOpen] = useState(false);
   const [isTrustScoreModalOpen, setIsTrustScoreModalOpen] = useState(false);
-  const [isLiked, setIsLiked] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
 
   useEffect(() => {
@@ -64,8 +91,25 @@ export const UserProfilePage: React.FC = () => {
 
   useEffect(() => {
     setAvatarError(false);
-    setIsLiked(false);
   }, [userId]);
+
+  const handleToggleFollow = async () => {
+    if (!isOtherUser || !userId || isTogglingFollow) return;
+    try {
+      if (isFollowingTarget) {
+        await unfollowUser(userId).unwrap();
+        toast.success(`Đã bỏ theo dõi ${userName}`);
+      } else {
+        await followUser(userId).unwrap();
+        toast.success(`Đã theo dõi ${userName}`);
+      }
+    } catch (err: unknown) {
+      const msg =
+        (err as { data?: { message?: string } })?.data?.message ||
+        'Không thể cập nhật trạng thái theo dõi.';
+      toast.error(msg);
+    }
+  };
 
   const handleProfileAction = (actionType: 'EDIT_PROFILE' | 'CREATE_SCHEDULE' | 'ADD_SKILL') => {
     if (actionType === 'EDIT_PROFILE') {
@@ -344,7 +388,7 @@ export const UserProfilePage: React.FC = () => {
                   type="button"
                   onClick={() => {
                     if (navigator.clipboard) {
-                      navigator.clipboard.writeText(window.location.href);
+                      navigator.clipboard.writeText(shareProfileUrl);
                       toast.success('Đã sao chép liên kết hồ sơ của bạn!');
                     }
                   }}
@@ -549,12 +593,15 @@ export const UserProfilePage: React.FC = () => {
             <div className="lg:col-span-8 space-y-8">
               {/* 1. Profile Header Card */}
               <PublicProfileHeader
+                profileUserId={shareUserId}
                 userName={userName}
                 avatarUrl={avatarUrl}
                 bio={bio}
                 skills={displaySkills}
-                isLiked={isLiked}
-                onToggleLike={() => setIsLiked(!isLiked)}
+                isLiked={isFollowingTarget}
+                onToggleLike={handleToggleFollow}
+                showFollowButton={isOtherUser}
+                isFollowLoading={isTogglingFollow}
                 persona={guestPersona}
               />
 

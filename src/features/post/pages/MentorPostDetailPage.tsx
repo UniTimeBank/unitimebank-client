@@ -174,7 +174,6 @@ export const MentorPostDetailPage: React.FC = () => {
               authorName={mentorName}
               authorAvatar={mentorProfile?.avatarUrl || post.mentorAvatar}
               trustScore={trustScore}
-              badgeText="TOP 5% MENTOR"
               roleSubtitle={mentorProfile?.bio || 'Người hướng dẫn chuyên môn @ UniTimeBank'}
             />
 
