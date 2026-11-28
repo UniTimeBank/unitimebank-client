@@ -106,11 +106,13 @@ export const userApi = baseApi.injectEndpoints({
     // 11. Danh sách người theo dõi
     getFollowers: builder.query<FollowListResponse, string>({
       query: (userId) => `/users/${userId}/followers`,
+      providesTags: (_result, _error, userId) => [{ type: 'User', id: `FOLLOWERS_${userId}` }, 'User'],
     }),
 
     // 12. Danh sách người đang theo dõi
     getFollowing: builder.query<FollowListResponse, string>({
       query: (userId) => `/users/${userId}/following`,
+      providesTags: (_result, _error, userId) => [{ type: 'User', id: `FOLLOWING_${userId}` }, 'User'],
     }),
 
     // 13. Điểm danh 7 ngày tích lũy

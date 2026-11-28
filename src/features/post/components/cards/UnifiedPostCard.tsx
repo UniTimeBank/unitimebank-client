@@ -155,18 +155,38 @@ export const UnifiedPostCard: React.FC<{
         <div className="px-1.5 pt-3.5 space-y-2.5">
           {/* Author Row */}
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <UserAvatar src={authorAvatar} name={authorName} size="sm" />
+            {data.authorId && !isPreview ? (
+              <Link
+                to={`/profile/${data.authorId}`}
+                onClick={(e) => e.stopPropagation()}
+                className="flex items-center gap-2.5 min-w-0 group/author hover:opacity-85 transition-opacity cursor-pointer"
+                title={`Xem hồ sơ của ${authorName || 'Thành viên UniTime'}`}
+              >
+                <UserAvatar src={authorAvatar} name={authorName} size="sm" />
 
-              <div className="min-w-0 flex flex-col justify-center">
-                <h4 className="text-xs font-bold text-slate-900 truncate leading-tight">
-                  {authorName || 'Thành viên UniTime'}
-                </h4>
-                <span className="text-[11px] text-slate-400 font-normal leading-tight mt-0.5">
-                  {timeAgoText || formatTimeAgo(createdAt)}
-                </span>
+                <div className="min-w-0 flex flex-col justify-center">
+                  <h4 className="text-xs font-bold text-slate-900 group-hover/author:text-primary-700 truncate leading-tight transition-colors">
+                    {authorName || 'Thành viên UniTime'}
+                  </h4>
+                  <span className="text-[11px] text-slate-400 font-normal leading-tight mt-0.5">
+                    {timeAgoText || formatTimeAgo(createdAt)}
+                  </span>
+                </div>
+              </Link>
+            ) : (
+              <div className="flex items-center gap-2.5 min-w-0">
+                <UserAvatar src={authorAvatar} name={authorName} size="sm" />
+
+                <div className="min-w-0 flex flex-col justify-center">
+                  <h4 className="text-xs font-bold text-slate-900 truncate leading-tight">
+                    {authorName || 'Thành viên UniTime'}
+                  </h4>
+                  <span className="text-[11px] text-slate-400 font-normal leading-tight mt-0.5">
+                    {timeAgoText || formatTimeAgo(createdAt)}
+                  </span>
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Trust Score & My Post Tag */}
             <div className="flex items-center gap-1.5 shrink-0">

@@ -1,5 +1,5 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Users, Tag, ShieldCheck } from 'lucide-react';
 import { FALLBACK_CATEGORY_IMAGES, DEFAULT_POST_COVER, SKILL_CATEGORY_LABELS } from '@/features/post/constants/post.constants';
 
@@ -139,36 +139,74 @@ export const FeaturedGroupRoomCard: React.FC<FeaturedGroupRoomCardProps> = ({ ro
       {/* 3. Footer: Mentor Info & CTA Button */}
       <div className="px-1.5 pt-3 mt-3 border-t border-slate-100 flex items-center justify-between gap-4">
         {/* Mentor Profile */}
-        <div className="flex items-center gap-2.5 min-w-0">
-          {room.mentorAvatar ? (
-            <img
-              src={room.mentorAvatar}
-              alt={mentorDisplayName}
-              className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
-            />
-          ) : (
-            <div className="w-9 h-9 rounded-full bg-primary-100 text-primary-700 font-black text-xs flex items-center justify-center border border-primary-200 shrink-0">
-              {mentorDisplayName.charAt(0).toUpperCase()}
-            </div>
-          )}
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="text-xs sm:text-sm font-bold text-slate-900 truncate">
-                {mentorDisplayName}
-              </span>
-              <div
-                className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[10px] font-bold shrink-0"
-                title="Điểm uy tín"
-              >
-                <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                <span>{room.mentorTrustScore ?? 100}</span>
+        {room.mentorId ? (
+          <Link
+            to={`/profile/${room.mentorId}`}
+            onClick={(e) => e.stopPropagation()}
+            className="flex items-center gap-2.5 min-w-0 group/mentor hover:opacity-85 transition-opacity"
+            title={`Xem hồ sơ của ${mentorDisplayName}`}
+          >
+            {room.mentorAvatar ? (
+              <img
+                src={room.mentorAvatar}
+                alt={mentorDisplayName}
+                className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
+              />
+            ) : (
+              <div className="w-9 h-9 rounded-full bg-primary-100 text-primary-700 font-black text-xs flex items-center justify-center border border-primary-200 shrink-0">
+                {mentorDisplayName.charAt(0).toUpperCase()}
+              </div>
+            )}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-xs sm:text-sm font-bold text-slate-900 group-hover/mentor:text-primary-700 truncate transition-colors">
+                  {mentorDisplayName}
+                </span>
+                <div
+                  className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[10px] font-bold shrink-0"
+                  title="Điểm uy tín"
+                >
+                  <ShieldCheck className="w-3 h-3 text-emerald-600" />
+                  <span>{room.mentorTrustScore ?? 100}</span>
+                </div>
+              </div>
+              <div className="text-[11px] text-slate-400 truncate mt-0.5 font-normal">
+                {mentorDisplayTitle}
               </div>
             </div>
-            <div className="text-[11px] text-slate-400 truncate mt-0.5 font-normal">
-              {mentorDisplayTitle}
+          </Link>
+        ) : (
+          <div className="flex items-center gap-2.5 min-w-0">
+            {room.mentorAvatar ? (
+              <img
+                src={room.mentorAvatar}
+                alt={mentorDisplayName}
+                className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
+              />
+            ) : (
+              <div className="w-9 h-9 rounded-full bg-primary-100 text-primary-700 font-black text-xs flex items-center justify-center border border-primary-200 shrink-0">
+                {mentorDisplayName.charAt(0).toUpperCase()}
+              </div>
+            )}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-xs sm:text-sm font-bold text-slate-900 truncate">
+                  {mentorDisplayName}
+                </span>
+                <div
+                  className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[10px] font-bold shrink-0"
+                  title="Điểm uy tín"
+                >
+                  <ShieldCheck className="w-3 h-3 text-emerald-600" />
+                  <span>{room.mentorTrustScore ?? 100}</span>
+                </div>
+              </div>
+              <div className="text-[11px] text-slate-400 truncate mt-0.5 font-normal">
+                {mentorDisplayTitle}
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         {/* Action CTA Button */}
         <button

@@ -29,8 +29,8 @@ export const PostHero: React.FC<PostHeroProps> = ({
   skillLabel,
   coverImage,
   shortDescription,
-  ratingValue = '5.0',
-  reviewsCount = 128,
+  ratingValue,
+  reviewsCount = 0,
   durationMinutes = 60,
 }) => {
   // Real cover image from post or category-based banner
@@ -68,9 +68,19 @@ export const PostHero: React.FC<PostHeroProps> = ({
 
         {/* Right: Subtle Star Rating */}
         <span className="inline-flex items-center gap-1.5 text-xs text-gray-500 font-normal">
-          <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-          <span className="font-semibold text-gray-800">{ratingValue}</span>
-          <span className="text-gray-400">({reviewsCount} đánh giá)</span>
+          <Star
+            className={`w-3.5 h-3.5 ${
+              reviewsCount > 0 ? 'fill-amber-400 text-amber-400' : 'text-gray-300'
+            }`}
+          />
+          {reviewsCount > 0 && ratingValue ? (
+            <>
+              <span className="font-semibold text-gray-800">{ratingValue}</span>
+              <span className="text-gray-400">({reviewsCount} đánh giá)</span>
+            </>
+          ) : (
+            <span className="text-gray-400">Chưa có đánh giá</span>
+          )}
         </span>
       </div>
 

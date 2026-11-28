@@ -1,5 +1,5 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Users, Clock, Tag, Radio, LogOut, Loader2, ShieldCheck } from 'lucide-react';
 import type { ActiveGroupRoomItem } from '../../types';
 import { FALLBACK_CATEGORY_IMAGES, DEFAULT_POST_COVER, SKILL_CATEGORY_LABELS } from '@/features/post/constants';
@@ -72,28 +72,58 @@ export const GroupRoomCard: React.FC<GroupRoomCardProps> = ({
         <div className="px-1 pt-3.5 space-y-2.5">
           {/* Author Row */}
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-              {room.mentorAvatar ? (
-                <img
-                  src={room.mentorAvatar}
-                  alt={mentorDisplayName}
-                  className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0"
-                />
-              ) : (
-                <div className="w-8 h-8 rounded-full bg-primary-100 text-primary-700 flex items-center justify-center font-bold text-xs shrink-0 border border-primary-200">
-                  {mentorDisplayName.charAt(0).toUpperCase()}
-                </div>
-              )}
+            {room.mentorId ? (
+              <Link
+                to={`/profile/${room.mentorId}`}
+                onClick={(e) => e.stopPropagation()}
+                className="flex items-center gap-2.5 min-w-0 group/author hover:opacity-85 transition-opacity"
+                title={`Xem hồ sơ của ${mentorDisplayName}`}
+              >
+                {room.mentorAvatar ? (
+                  <img
+                    src={room.mentorAvatar}
+                    alt={mentorDisplayName}
+                    className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0"
+                  />
+                ) : (
+                  <div className="w-8 h-8 rounded-full bg-primary-100 text-primary-700 flex items-center justify-center font-bold text-xs shrink-0 border border-primary-200">
+                    {mentorDisplayName.charAt(0).toUpperCase()}
+                  </div>
+                )}
 
-              <div className="min-w-0 flex flex-col justify-center">
-                <h4 className="text-xs font-bold text-slate-900 truncate leading-tight">
-                  {mentorDisplayName}
-                </h4>
-                <span className="text-[11px] text-slate-400 font-normal truncate mt-0.5">
-                  {mentorDisplayTitle}
-                </span>
+                <div className="min-w-0 flex flex-col justify-center">
+                  <h4 className="text-xs font-bold text-slate-900 group-hover/author:text-primary-700 truncate leading-tight transition-colors">
+                    {mentorDisplayName}
+                  </h4>
+                  <span className="text-[11px] text-slate-400 font-normal truncate mt-0.5">
+                    {mentorDisplayTitle}
+                  </span>
+                </div>
+              </Link>
+            ) : (
+              <div className="flex items-center gap-2.5 min-w-0">
+                {room.mentorAvatar ? (
+                  <img
+                    src={room.mentorAvatar}
+                    alt={mentorDisplayName}
+                    className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0"
+                  />
+                ) : (
+                  <div className="w-8 h-8 rounded-full bg-primary-100 text-primary-700 flex items-center justify-center font-bold text-xs shrink-0 border border-primary-200">
+                    {mentorDisplayName.charAt(0).toUpperCase()}
+                  </div>
+                )}
+
+                <div className="min-w-0 flex flex-col justify-center">
+                  <h4 className="text-xs font-bold text-slate-900 truncate leading-tight">
+                    {mentorDisplayName}
+                  </h4>
+                  <span className="text-[11px] text-slate-400 font-normal truncate mt-0.5">
+                    {mentorDisplayTitle}
+                  </span>
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Badges on right: Host badge & Trust Score (Điểm uy tín) */}
             <div className="flex items-center gap-1.5 shrink-0">

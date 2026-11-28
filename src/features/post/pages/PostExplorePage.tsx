@@ -265,7 +265,7 @@ export const PostExplorePage: React.FC = () => {
         )}
       </section>
 
-      {/* 4. Section: Cộng Đồng Sinh Viên & Nhóm Học Thuật (Bento Grid Thay Thế Dữ Liệu Thực) */}
+      {/* 4. Section: Cộng Đồng Sinh Viên & Nhóm Học Thuật */}
       <CommunityExploreBento />
 
       {/* 5. Modal Bộ Lọc Thêm */}

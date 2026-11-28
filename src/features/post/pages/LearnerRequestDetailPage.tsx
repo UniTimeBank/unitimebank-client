@@ -3,6 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Calendar, Clock, Award } from 'lucide-react';
 import { useGetLearnerRequestByIdQuery } from '@/core/api/post/postApi';
 import { useGetPublicProfileQuery } from '@/core/api/user/userApi';
+import { useGetReviewsByUserQuery } from '@/core/api/moderation';
 import { useApplyLearnerRequestMutation } from '@/core/api/booking/bookingApi';
 import {
   PostHero,
@@ -30,6 +31,11 @@ export const LearnerRequestDetailPage: React.FC = () => {
   const { data: learnerProfile } = useGetPublicProfileQuery(request?.learnerId || '', {
     skip: !request?.learnerId,
   });
+
+  const { data: reviewsSummary } = useGetReviewsByUserQuery(
+    { userId: request?.learnerId || '', page: 1, limit: 1 },
+    { skip: !request?.learnerId },
+  );
 
   const [applyLearnerRequest, { isLoading: isApplyingLoading }] = useApplyLearnerRequestMutation();
 
@@ -79,7 +85,11 @@ export const LearnerRequestDetailPage: React.FC = () => {
     (learnerProfile as { trustScoreSnapshot?: number; trustScore?: number } | undefined)
       ?.trustScore ||
     85;
-  const ratingValue = 5.0;
+  const reviewsCount = reviewsSummary?.totalReviews ?? 0;
+  const ratingValue =
+    reviewsCount > 0 && reviewsSummary?.averageRating
+      ? reviewsSummary.averageRating.toFixed(1)
+      : undefined;
   const durationMinutes = request.expectedDurationMinutes || 60;
 
   // Helper to compute next upcoming date for a weekday string
@@ -176,8 +186,8 @@ export const LearnerRequestDetailPage: React.FC = () => {
               skills={[request.skillNeeded]}
               coverImage={request.coverImage}
               shortDescription={request.shortDescription}
-              ratingValue={ratingValue.toFixed(1)}
-              reviewsCount={56}
+              ratingValue={ratingValue}
+              reviewsCount={reviewsCount}
               durationMinutes={durationMinutes}
             />
 
@@ -189,7 +199,6 @@ export const LearnerRequestDetailPage: React.FC = () => {
               trustScore={trustScore}
               badgeText="HỌC VIÊN TÍCH CỰC"
               roleSubtitle={learnerProfile?.bio || 'Học viên tìm kiếm người hướng dẫn 1-1 trên UniTimeBank'}
-              tags={[request.skillNeeded]}
             />
 
             {/* Card 3: Detailed Description Card */}

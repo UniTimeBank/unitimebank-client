@@ -71,10 +71,24 @@ export const MentorPostCard: React.FC<MentorPostCardProps> = ({
         <div className="p-5 space-y-3">
           {/* Mentor Header */}
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <UserAvatar src={post.mentorAvatar} name={post.mentorName || 'Mentor'} size="xs" />
-              <span className="text-xs font-bold text-gray-800">{post.mentorName || 'Mentor'}</span>
-            </div>
+            {post.mentorId ? (
+              <Link
+                to={`/profile/${post.mentorId}`}
+                onClick={(e) => e.stopPropagation()}
+                className="flex items-center gap-2 group/author hover:opacity-85 transition-opacity"
+                title={`Xem hồ sơ của ${post.mentorName || 'Mentor'}`}
+              >
+                <UserAvatar src={post.mentorAvatar} name={post.mentorName || 'Mentor'} size="xs" />
+                <span className="text-xs font-bold text-gray-800 group-hover/author:text-primary-700 transition-colors">
+                  {post.mentorName || 'Mentor'}
+                </span>
+              </Link>
+            ) : (
+              <div className="flex items-center gap-2">
+                <UserAvatar src={post.mentorAvatar} name={post.mentorName || 'Mentor'} size="xs" />
+                <span className="text-xs font-bold text-gray-800">{post.mentorName || 'Mentor'}</span>
+              </div>
+            )}
 
             <span className="text-3xs font-extrabold text-primary-700 bg-primary-50 px-2 py-0.5 rounded-md border border-primary-200">
               ★ {post.trustScoreSnapshot || 98} UY TÍN

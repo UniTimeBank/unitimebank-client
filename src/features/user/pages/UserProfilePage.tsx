@@ -59,10 +59,13 @@ export const UserProfilePage: React.FC = () => {
   const [avatarError, setAvatarError] = useState(false);
 
   useEffect(() => {
-    if (isOtherUser) {
-      setViewMode('PUBLIC');
-    }
-  }, [isOtherUser]);
+    setViewMode(isOtherUser ? 'PUBLIC' : 'MYSELF');
+  }, [isOtherUser, userId]);
+
+  useEffect(() => {
+    setAvatarError(false);
+    setIsLiked(false);
+  }, [userId]);
 
   const handleProfileAction = (actionType: 'EDIT_PROFILE' | 'CREATE_SCHEDULE' | 'ADD_SKILL') => {
     if (actionType === 'EDIT_PROFILE') {

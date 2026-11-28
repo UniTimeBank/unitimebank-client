@@ -3,6 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Calendar, Clock, Award, AlertTriangle } from 'lucide-react';
 import { useGetMentorPostByIdQuery } from '@/core/api/post/postApi';
 import { useGetPublicProfileQuery } from '@/core/api/user/userApi';
+import { useGetReviewsByUserQuery } from '@/core/api/moderation';
 import { useCreateMentorPostBookingMutation } from '@/core/api/booking/bookingApi';
 import { useGetMyWalletQuery } from '@/core/api/wallet/walletApi';
 import {
@@ -30,6 +31,11 @@ export const MentorPostDetailPage: React.FC = () => {
   const { data: mentorProfile } = useGetPublicProfileQuery(post?.mentorId || '', {
     skip: !post?.mentorId,
   });
+
+  const { data: reviewsSummary } = useGetReviewsByUserQuery(
+    { userId: post?.mentorId || '', page: 1, limit: 1 },
+    { skip: !post?.mentorId },
+  );
 
   const { data: myWallet } = useGetMyWalletQuery();
   const availableBalance = myWallet?.availableBalance ?? 0;
@@ -86,8 +92,12 @@ export const MentorPostDetailPage: React.FC = () => {
   }
 
   const mentorName = mentorProfile?.displayName || post.mentorName || 'Mentor';
-  const trustScore = mentorProfile?.trustScore || post.trustScoreSnapshot || 98;
-  const ratingValue = (trustScore / 20).toFixed(1);
+  const trustScore = mentorProfile?.trustScore ?? post.trustScoreSnapshot ?? 100;
+  const reviewsCount = reviewsSummary?.totalReviews ?? 0;
+  const ratingValue =
+    reviewsCount > 0 && reviewsSummary?.averageRating
+      ? reviewsSummary.averageRating.toFixed(1)
+      : undefined;
   const skillTags = post.tags?.map((t) => t.skillName) || ['ReactJS', 'TypeScript'];
   const categoryCode = post.category || post.tags?.[0]?.category || 'PROGRAMMING';
 
@@ -154,7 +164,7 @@ export const MentorPostDetailPage: React.FC = () => {
               coverImage={post.coverImage}
               shortDescription={post.shortDescription}
               ratingValue={ratingValue}
-              reviewsCount={128}
+              reviewsCount={reviewsCount}
               durationMinutes={60}
             />
 
@@ -166,7 +176,6 @@ export const MentorPostDetailPage: React.FC = () => {
               trustScore={trustScore}
               badgeText="TOP 5% MENTOR"
               roleSubtitle={mentorProfile?.bio || 'Người hướng dẫn chuyên môn @ UniTimeBank'}
-              tags={skillTags}
             />
 
             {/* Card 3: Detailed Description Card */}

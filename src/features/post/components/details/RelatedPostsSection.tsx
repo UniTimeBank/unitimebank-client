@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Star, BookOpen } from 'lucide-react';
+import { ArrowRight, ShieldCheck } from 'lucide-react';
 import { useGetMentorPostsQuery } from '@/core/api/post/postApi';
 import type { MentorPost } from '../../types';
 import { SKILL_CATEGORY_LABELS } from '../../constants';
@@ -76,7 +76,7 @@ export const RelatedPostsSection: React.FC<RelatedPostsSectionProps> = ({
           const categoryCode = post.tags?.[0]?.category || 'PROGRAMMING';
           const categoryLabel =
             SKILL_CATEGORY_LABELS[categoryCode] || post.tags?.[0]?.skillName || 'LẬP TRÌNH';
-          const rating = ((post.trustScoreSnapshot || 100) / 20).toFixed(1);
+          const trustScore = post.trustScoreSnapshot ?? 100;
           const authorName = post.mentorName || 'Mentor';
           const coverImg =
             post.coverImage ||
@@ -137,10 +137,10 @@ export const RelatedPostsSection: React.FC<RelatedPostsSectionProps> = ({
                   </span>
                 </div>
 
-                {/* Rating Badge */}
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-500 shrink-0">
-                  <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-                  <span>{rating}</span>
+                {/* Trust Score Badge */}
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 shrink-0">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>{trustScore}</span>
                 </span>
               </div>
             </Link>

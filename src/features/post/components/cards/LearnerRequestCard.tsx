@@ -98,18 +98,38 @@ export const LearnerRequestCard: React.FC<LearnerRequestCardProps> = ({
       <div>
         {/* Author Info */}
         <div className="flex items-center justify-between pt-4 border-t border-gray-100 mb-4">
-          <div className="flex items-center gap-2.5">
-            <UserAvatar src={request.learnerAvatar} name={request.learnerName || 'Học viên'} size="sm" />
-            <div>
-              <div className="text-xs font-bold text-gray-800 leading-tight">
-                {request.learnerName || 'Học viên UniTime'}
+          {request.learnerId ? (
+            <Link
+              to={`/profile/${request.learnerId}`}
+              onClick={(e) => e.stopPropagation()}
+              className="flex items-center gap-2.5 group/author hover:opacity-85 transition-opacity"
+              title={`Xem hồ sơ của ${request.learnerName || 'Học viên UniTime'}`}
+            >
+              <UserAvatar src={request.learnerAvatar} name={request.learnerName || 'Học viên'} size="sm" />
+              <div>
+                <div className="text-xs font-bold text-gray-800 group-hover/author:text-primary-700 leading-tight transition-colors">
+                  {request.learnerName || 'Học viên UniTime'}
+                </div>
+                <div className="flex items-center gap-1 text-3xs font-semibold text-gray-400 uppercase tracking-wider">
+                  <ShieldCheck className="w-3 h-3 text-primary-500" />
+                  <span>HỌC VIÊN CỘNG ĐỒNG</span>
+                </div>
               </div>
-              <div className="flex items-center gap-1 text-3xs font-semibold text-gray-400 uppercase tracking-wider">
-                <ShieldCheck className="w-3 h-3 text-primary-500" />
-                <span>HỌC VIÊN CỘNG ĐỒNG</span>
+            </Link>
+          ) : (
+            <div className="flex items-center gap-2.5">
+              <UserAvatar src={request.learnerAvatar} name={request.learnerName || 'Học viên'} size="sm" />
+              <div>
+                <div className="text-xs font-bold text-gray-800 leading-tight">
+                  {request.learnerName || 'Học viên UniTime'}
+                </div>
+                <div className="flex items-center gap-1 text-3xs font-semibold text-gray-400 uppercase tracking-wider">
+                  <ShieldCheck className="w-3 h-3 text-primary-500" />
+                  <span>HỌC VIÊN CỘNG ĐỒNG</span>
+                </div>
               </div>
             </div>
-          </div>
+          )}
 
           {request.sessionType && (
             <div className="flex items-center gap-1 text-3xs font-bold text-gray-500 bg-gray-50 px-2 py-1 rounded-md border border-gray-100">
