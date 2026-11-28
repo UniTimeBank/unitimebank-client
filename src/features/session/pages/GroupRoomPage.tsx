@@ -10,6 +10,9 @@ import {
   useGetRoomChatMessagesQuery,
   useGetGroupRoomStatsQuery,
   useGetGroupRoomPreviewQuery,
+  useMuteParticipantMutation,
+  useKickParticipantMutation,
+  useBlockParticipantMutation,
 } from '@/core/api/session';
 import {
   useLiveKitRoom,
@@ -48,6 +51,9 @@ export const GroupRoomPage: React.FC = () => {
     useJoinGroupRoomMutation();
   const [leaveGroup] = useLeaveGroupRoomMutation();
   const [closeGroupRoom, { isLoading: isClosingRoom }] = useCloseGroupRoomMutation();
+  const [muteParticipantApi] = useMuteParticipantMutation();
+  const [kickParticipantApi] = useKickParticipantMutation();
+  const [blockParticipantApi] = useBlockParticipantMutation();
 
   // Pre-join Lobby State: Bỏ qua màn hình chờ nếu Mentor vừa tạo phòng
   const isAutoJoin = useMemo(() => {
@@ -203,12 +209,15 @@ export const GroupRoomPage: React.FC = () => {
     isCameraEnabled,
     isScreenSharing,
     setMicrophoneEnabled,
+    setCameraEnabled,
     toggleMicrophone,
     toggleCamera,
     toggleScreenShare,
+    stopScreenShare,
     switchAudioDevice,
     switchVideoDevice,
     publishChatMessage,
+    publishControlEvent,
     disconnect,
   } = useLiveKitRoom({
     wsUrl: tokenData?.livekitWsUrl,
@@ -220,6 +229,60 @@ export const GroupRoomPage: React.FC = () => {
     preferredVideoDeviceId: preJoinSettings.videoDeviceId,
     onDataReceived: (msg) => {
       addMessage(msg);
+    },
+    onHostControlEvent: (evt) => {
+      if (evt.action === 'ROOM_CLOSED') {
+        if (!isHost) {
+          disconnect();
+          navigate('/manage/group-sessions', {
+            replace: true,
+            state: {
+              sessionEnded: {
+                creditsTransferred: heartbeatRef.current.totalCreditsCharged,
+                isHost: false,
+                roomId: tokenData?.roomId || roomId,
+                sessionType: 'GROUP',
+                mentorId: tokenData?.mentorId,
+                mentorName: tokenData?.mentorName || 'Người hướng dẫn',
+                mentorAvatar: tokenData?.mentorAvatar,
+                durationFormatted: heartbeatRef.current.durationFormatted,
+                title: 'Phòng học đã kết thúc',
+                description: evt.message || 'Chủ phòng đã kết thúc buổi học nhóm.',
+              },
+            },
+          });
+        }
+        return;
+      }
+
+      if (!evt.targetUserId || evt.targetUserId !== authUser?.id) return;
+
+      if (evt.action === 'MUTE_MIC') {
+        setMicrophoneEnabled(false);
+        toast.info('Chủ phòng (Host) đã tắt micro của bạn.');
+      } else if (evt.action === 'MUTE_CAMERA') {
+        setCameraEnabled(false);
+        toast.info('Chủ phòng (Host) đã tắt camera của bạn.');
+      } else if (evt.action === 'STOP_SCREEN_SHARE') {
+        stopScreenShare();
+        toast.info('Chủ phòng (Host) đã tắt chia sẻ màn hình của bạn.');
+      } else if (evt.action === 'KICK') {
+        toast.error(
+          evt.reason
+            ? `Bạn đã bị mời ra khỏi phòng học nhóm: ${evt.reason}`
+            : 'Bạn đã bị mời ra khỏi phòng học nhóm.',
+        );
+        disconnect();
+        navigate('/manage/group-sessions', { replace: true });
+      } else if (evt.action === 'BLOCK') {
+        toast.error(
+          evt.reason
+            ? `Bạn đã bị chủ phòng cấm vĩnh viễn: ${evt.reason}`
+            : 'Bạn đã bị chủ phòng cấm vĩnh viễn khỏi phòng học này.',
+        );
+        disconnect();
+        navigate('/manage/group-sessions', { replace: true });
+      }
     },
     onParticipantConnected: (participant) => {
       if (isHost) {
@@ -601,6 +664,11 @@ export const GroupRoomPage: React.FC = () => {
   const handleConfirmCloseRoom = useCallback(async () => {
     if (!roomId) return;
     try {
+      // Phát tín hiệu đóng phòng ngay qua LiveKit WebRTC DataChannel để toàn bộ học viên bị out tức thì
+      await publishControlEvent({
+        action: 'ROOM_CLOSED',
+        message: 'Chủ phòng đã kết thúc phòng học nhóm.',
+      });
       await closeGroupRoom(roomId).unwrap();
       toast.success('Đã đóng phòng học nhóm thành công.');
     } catch (err) {
@@ -624,7 +692,7 @@ export const GroupRoomPage: React.FC = () => {
         },
       });
     }
-  }, [roomId, closeGroupRoom, disconnect, navigate, hostAccumulatedCredits, tokenData, heartbeatHelper]);
+  }, [roomId, publishControlEvent, closeGroupRoom, disconnect, navigate, hostAccumulatedCredits, tokenData, heartbeatHelper]);
 
   // Loading Screen (Chỉ hiển thị khi người dùng đã bấm tham gia hoặc autoJoin)
   if (isJoining && hasJoinedRoom) {
@@ -854,8 +922,22 @@ export const GroupRoomPage: React.FC = () => {
               mentorId={tokenData?.mentorId}
               currentUserId={authUser?.id}
               is1on1={false}
-              onMuteParticipant={(id) => socketHelper.muteParticipant(id, true)}
-              onKickParticipant={(id) => socketHelper.kickParticipant(id, 'Vi phạm quy định')}
+              onMuteParticipant={(id) => {
+                publishControlEvent({ action: 'MUTE_MIC', targetUserId: id });
+                if (tokenData?.roomId || roomId) {
+                  muteParticipantApi({ roomId: tokenData?.roomId || roomId || '', participantId: id, isMuted: true }).catch(() => {});
+                }
+                socketHelper.muteParticipant(id, true);
+                toast.success('Đã tắt micro của thành viên');
+              }}
+              onKickParticipant={(id) => {
+                publishControlEvent({ action: 'KICK', targetUserId: id, reason: 'Vi phạm quy định' });
+                if (tokenData?.roomId || roomId) {
+                  kickParticipantApi({ roomId: tokenData?.roomId || roomId || '', participantId: id, reason: 'Vi phạm quy định' }).catch(() => {});
+                }
+                socketHelper.kickParticipant(id, 'Vi phạm quy định');
+                toast.success('Đã mời thành viên ra khỏi phòng');
+              }}
             />
           )}
         </div>
@@ -905,11 +987,37 @@ export const GroupRoomPage: React.FC = () => {
           currentUserAvatarUrl={avatarUrl}
           roomStats={mergedStats || undefined}
           onMuteParticipant={(id) => {
+            publishControlEvent({ action: 'MUTE_MIC', targetUserId: id });
+            if (tokenData?.roomId || roomId) {
+              muteParticipantApi({ roomId: tokenData?.roomId || roomId || '', participantId: id, isMuted: true }).catch(() => {});
+            }
             socketHelper.muteParticipant(id, true);
             toast.success('Đã tắt micro của thành viên');
           }}
-          onKickParticipant={(id, reason) => socketHelper.kickParticipant(id, reason)}
-          onBlockParticipant={(id, reason) => socketHelper.blockParticipant(id, reason)}
+          onMuteCameraParticipant={(id) => {
+            publishControlEvent({ action: 'MUTE_CAMERA', targetUserId: id });
+            toast.success('Đã tắt camera của thành viên');
+          }}
+          onStopScreenShareParticipant={(id) => {
+            publishControlEvent({ action: 'STOP_SCREEN_SHARE', targetUserId: id });
+            toast.success('Đã tắt chia sẻ màn hình của thành viên');
+          }}
+          onKickParticipant={(id, reason) => {
+            publishControlEvent({ action: 'KICK', targetUserId: id, reason });
+            if (tokenData?.roomId || roomId) {
+              kickParticipantApi({ roomId: tokenData?.roomId || roomId || '', participantId: id, reason }).catch(() => {});
+            }
+            socketHelper.kickParticipant(id, reason);
+            toast.success('Đã mời thành viên ra khỏi phòng');
+          }}
+          onBlockParticipant={(id, reason) => {
+            publishControlEvent({ action: 'BLOCK', targetUserId: id, reason });
+            if (tokenData?.roomId || roomId) {
+              blockParticipantApi({ roomId: tokenData?.roomId || roomId || '', participantId: id, reason }).catch(() => {});
+            }
+            socketHelper.blockParticipant(id, reason);
+            toast.success('Đã cấm vĩnh viễn thành viên khỏi phòng học');
+          }}
           onReportParticipant={(id, name) => {
             setReportTarget({ userId: id, userName: name || 'Học viên' });
             setIsReportOpen(true);

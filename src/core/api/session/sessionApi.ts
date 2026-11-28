@@ -179,6 +179,18 @@ export const sessionApi = baseApi.injectEndpoints({
         body: { reason },
       }),
     }),
+
+    // 16. Block thành viên vĩnh viễn (Host)
+    blockParticipant: builder.mutation<
+      { participantId: string; userId: string; isBlocked: boolean },
+      { roomId: string; participantId: string; reason?: string }
+    >({
+      query: ({ roomId, participantId, reason }) => ({
+        url: `/rooms/${roomId}/block/${participantId}`,
+        method: 'POST',
+        body: { reason },
+      }),
+    }),
   }),
 });
 
@@ -198,5 +210,6 @@ export const {
   useSendRoomChatMessageMutation,
   useMuteParticipantMutation,
   useKickParticipantMutation,
+  useBlockParticipantMutation,
 } = sessionApi;
 

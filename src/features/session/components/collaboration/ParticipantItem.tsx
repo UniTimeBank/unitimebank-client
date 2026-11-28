@@ -4,6 +4,8 @@ import {
   MicOff,
   MoreVertical,
   VolumeX,
+  VideoOff,
+  MonitorOff,
   UserMinus,
   Ban,
   ShieldAlert,
@@ -18,6 +20,8 @@ interface ParticipantItemProps {
   menuRef?: React.RefObject<HTMLDivElement | null>;
   onToggleMenu: () => void;
   onMute?: (userId: string) => void;
+  onMuteCamera?: (userId: string) => void;
+  onStopScreenShare?: (userId: string) => void;
   onOpenKickModal: (userId: string, userName: string) => void;
   onOpenBlockModal: (userId: string, userName: string) => void;
   onReport?: (userId: string, userName: string) => void;
@@ -30,6 +34,8 @@ export const ParticipantItem: React.FC<ParticipantItemProps> = ({
   menuRef,
   onToggleMenu,
   onMute,
+  onMuteCamera,
+  onStopScreenShare,
   onOpenKickModal,
   onOpenBlockModal,
   onReport,
@@ -172,7 +178,7 @@ export const ParticipantItem: React.FC<ParticipantItemProps> = ({
                 ref={menuRef}
                 className="absolute right-0 top-full mt-1 w-44 bg-white border border-slate-200 rounded-xl shadow-lg py-1 z-30 text-xs"
               >
-                {/* 1. Mute */}
+                {/* 1. Mute Mic */}
                 {onMute && (
                   <button
                     type="button"
@@ -184,6 +190,36 @@ export const ParticipantItem: React.FC<ParticipantItemProps> = ({
                   >
                     <VolumeX className="w-3.5 h-3.5 text-slate-500" />
                     <span>Tắt tiếng micro</span>
+                  </button>
+                )}
+
+                {/* 1b. Mute Camera */}
+                {onMuteCamera && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onToggleMenu();
+                      onMuteCamera(participantId);
+                    }}
+                    className="w-full px-3 py-2 text-left text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                  >
+                    <VideoOff className="w-3.5 h-3.5 text-slate-500" />
+                    <span>Tắt camera</span>
+                  </button>
+                )}
+
+                {/* 1c. Stop Screen Share */}
+                {onStopScreenShare && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onToggleMenu();
+                      onStopScreenShare(participantId);
+                    }}
+                    className="w-full px-3 py-2 text-left text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                  >
+                    <MonitorOff className="w-3.5 h-3.5 text-slate-500" />
+                    <span>Tắt chia sẻ màn hình</span>
                   </button>
                 )}
 

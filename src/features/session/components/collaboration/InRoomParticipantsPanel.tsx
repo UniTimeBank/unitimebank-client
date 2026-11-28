@@ -25,6 +25,8 @@ export interface InRoomParticipantsPanelProps {
     }>;
   };
   onMuteParticipant?: (userId: string) => void;
+  onMuteCameraParticipant?: (userId: string) => void;
+  onStopScreenShareParticipant?: (userId: string) => void;
   onKickParticipant?: (userId: string, reason?: string) => void;
   onBlockParticipant?: (userId: string, reason?: string) => void;
   onReportParticipant?: (userId: string, name?: string) => void;
@@ -41,6 +43,8 @@ export const InRoomParticipantsPanel: React.FC<InRoomParticipantsPanelProps> = (
   currentUserAvatarUrl,
   roomStats,
   onMuteParticipant,
+  onMuteCameraParticipant,
+  onStopScreenShareParticipant,
   onKickParticipant,
   onBlockParticipant,
   onReportParticipant,
@@ -127,6 +131,8 @@ export const InRoomParticipantsPanel: React.FC<InRoomParticipantsPanelProps> = (
                 menuRef={menuRef}
                 onToggleMenu={() => handleOpenActionMenu(item.participantId)}
                 onMute={onMuteParticipant}
+                onMuteCamera={onMuteCameraParticipant}
+                onStopScreenShare={onStopScreenShareParticipant}
                 onOpenKickModal={(userId, userName) =>
                   handleOpenConfirmModal('KICK', userId, userName)
                 }

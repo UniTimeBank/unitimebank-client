@@ -257,29 +257,19 @@ export const bookingApi = baseApi.injectEndpoints({
       },
     }),
 
-    // 11. Gửi tin nhắn trao đổi trong buổi học
+    // 11. Gửi tin nhắn trao đổi trong buổi học (ưu tiên HTTP REST để hoạt động ổn định trên cả Vercel & local)
     sendBookingMessage: builder.mutation<
       BookingMessage,
       SendBookingMessagePayload
     >({
-      queryFn: async ({ bookingId, ...body }) => {
-        try {
-          const data = await emitBookingSocketEvent<BookingMessage>(
-            "booking-message:send",
-            {
-              bookingId,
-              ...body,
-            },
-          );
-          return { data };
-        } catch (error: unknown) {
-          return {
-            error: {
-              status: "CUSTOM_ERROR",
-              error: getRealtimeErrorMessage(error, "Lỗi chat realtime"),
-            },
-          };
-        }
+      queryFn: async ({ bookingId, ...body }, _api, _extraOptions, baseQuery) => {
+        const res = await baseQuery({
+          url: `/bookings/${bookingId}/messages`,
+          method: "POST",
+          body,
+        });
+        if (res.error) return { error: res.error };
+        return { data: res.data as BookingMessage };
       },
       async onQueryStarted({ bookingId }, { dispatch, queryFulfilled }) {
         try {
@@ -306,7 +296,7 @@ export const bookingApi = baseApi.injectEndpoints({
       void,
       { bookingId: string; typing: boolean; clientId?: string }
     >({
-      queryFn: async ({ bookingId, typing, clientId }) => {
+      queryFn: async ({ bookingId, typing, clientId }, _api, _extraOptions, baseQuery) => {
         try {
           await emitBookingSocketEvent("booking-typing:set", {
             bookingId,
@@ -314,13 +304,13 @@ export const bookingApi = baseApi.injectEndpoints({
             clientId,
           });
           return { data: undefined };
-        } catch (error: unknown) {
-          return {
-            error: {
-              status: "CUSTOM_ERROR",
-              error: getRealtimeErrorMessage(error, "Lỗi typing realtime"),
-            },
-          };
+        } catch {
+          await baseQuery({
+            url: `/bookings/${bookingId}/typing`,
+            method: "POST",
+            body: { typing, clientId },
+          });
+          return { data: undefined };
         }
       },
     }),

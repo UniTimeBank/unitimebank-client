@@ -12,6 +12,13 @@ import {
 import { toast } from '@/shared/utils';
 import type { InRoomChatMessage } from '../types';
 
+export interface HostControlEvent {
+  action: 'MUTE_MIC' | 'MUTE_CAMERA' | 'STOP_SCREEN_SHARE' | 'KICK' | 'BLOCK' | 'ROOM_CLOSED';
+  targetUserId?: string;
+  reason?: string;
+  message?: string;
+}
+
 export interface UseLiveKitRoomProps {
   wsUrl?: string;
   token?: string;
@@ -22,6 +29,7 @@ export interface UseLiveKitRoomProps {
   preferredVideoDeviceId?: string;
   onDisconnected?: () => void;
   onDataReceived?: (msg: InRoomChatMessage) => void;
+  onHostControlEvent?: (evt: HostControlEvent) => void;
   onParticipantConnected?: (participant: RemoteParticipant) => void;
   onParticipantDisconnected?: (participant: RemoteParticipant) => void;
 }
@@ -36,6 +44,7 @@ export const useLiveKitRoom = ({
   preferredVideoDeviceId,
   onDisconnected,
   onDataReceived,
+  onHostControlEvent,
   onParticipantConnected,
   onParticipantDisconnected,
 }: UseLiveKitRoomProps) => {
@@ -48,9 +57,11 @@ export const useLiveKitRoom = ({
   const [isConnected, setIsConnected] = useState(false);
 
   const onDataReceivedRef = useRef(onDataReceived);
+  const onHostControlEventRef = useRef(onHostControlEvent);
   useEffect(() => {
     onDataReceivedRef.current = onDataReceived;
-  }, [onDataReceived]);
+    onHostControlEventRef.current = onHostControlEvent;
+  }, [onDataReceived, onHostControlEvent]);
 
   // Local Media States
   const [isMicEnabled, setIsMicEnabled] = useState(initialMicEnabled);
@@ -281,6 +292,8 @@ export const useLiveKitRoom = ({
           const parsed = JSON.parse(text);
           if (parsed && parsed.type === 'CHAT_MESSAGE' && parsed.payload) {
             onDataReceivedRef.current?.(parsed.payload);
+          } else if (parsed && parsed.type === 'HOST_MODERATION' && parsed.payload) {
+            onHostControlEventRef.current?.(parsed.payload);
           } else if (
             parsed &&
             parsed.type === 'SCREEN_SHARE_TAKEOVER' &&
@@ -352,6 +365,22 @@ export const useLiveKitRoom = ({
       await roomRef.current.localParticipant.publishData(data, { reliable: true });
     } catch (err) {
       console.warn('LiveKit publishData failed:', err);
+    }
+  }, []);
+
+  // Publish Host Moderation / Room Control event via direct WebRTC reliable data channel
+  const publishControlEvent = useCallback(async (evt: HostControlEvent) => {
+    if (!roomRef.current || !roomRef.current.localParticipant) return;
+    try {
+      const data = new TextEncoder().encode(
+        JSON.stringify({
+          type: 'HOST_MODERATION',
+          payload: evt,
+        }),
+      );
+      await roomRef.current.localParticipant.publishData(data, { reliable: true });
+    } catch (err) {
+      console.warn('LiveKit publishControlEvent failed:', err);
     }
   }, []);
 
@@ -473,6 +502,21 @@ export const useLiveKitRoom = ({
     }
   }, [isCameraEnabled]);
 
+  // Stop Screen Share directly
+  const stopScreenShare = useCallback(async () => {
+    if (!roomRef.current) return;
+    try {
+      await roomRef.current.localParticipant.setScreenShareEnabled(false);
+    } catch (err) {
+      console.warn('Failed to stop screen share:', err);
+    } finally {
+      setIsScreenSharing(false);
+      setScreenShareTrack((prev) =>
+        prev?.participantIdentity === roomRef.current?.localParticipant?.identity ? null : prev,
+      );
+    }
+  }, []);
+
   // Toggle Screen Share
   const toggleScreenShare = useCallback(async () => {
     if (!roomRef.current) return;
@@ -561,9 +605,11 @@ export const useLiveKitRoom = ({
     toggleMicrophone,
     toggleCamera,
     toggleScreenShare,
+    stopScreenShare,
     switchAudioDevice,
     switchVideoDevice,
     publishChatMessage,
+    publishControlEvent,
     disconnect,
   };
 };
