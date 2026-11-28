@@ -198,7 +198,7 @@ export const MentorPostDetailPage: React.FC = () => {
               status={post.status}
               creditCost="1"
               creditRateText="credit / phút"
-              freeTrialText="Miễn phí 5 phút đầu"
+              freeTrialText="Ký quỹ an toàn"
               authorName={mentorName}
               primaryButtonText="Đặt lịch ngay"
               onPrimaryAction={(date, slot) => {
