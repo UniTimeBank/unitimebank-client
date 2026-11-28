@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   Send,
@@ -52,7 +53,28 @@ export const InRoomChatPanel: React.FC<InRoomChatPanelProps> = ({
     if (!url || downloadingUrl === url) return;
     setDownloadingUrl(url);
     try {
-      const response = await fetch(url);
+      let targetUrl = url;
+      // Nếu là tệp Cloudinary (đặc biệt PDF/ZIP dạng raw có thể bị 401 ACL), xin signed download URL từ Backend
+      if (url.includes('res.cloudinary.com/')) {
+        try {
+          const token = localStorage.getItem('accessToken');
+          const rawApiUrl = import.meta.env.VITE_API_URL || '/api';
+          const sigRes = await fetch(
+            `${rawApiUrl}/uploads/download-url?url=${encodeURIComponent(url)}`,
+            { headers: token ? { Authorization: `Bearer ${token}` } : {} },
+          );
+          if (sigRes.ok) {
+            const sigData = await sigRes.json();
+            if (sigData?.downloadUrl) {
+              targetUrl = sigData.downloadUrl;
+            }
+          }
+        } catch {
+          // fallback to original url
+        }
+      }
+
+      const response = await fetch(targetUrl);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const blob = await response.blob();
       const blobUrl = URL.createObjectURL(blob);
@@ -64,10 +86,11 @@ export const InRoomChatPanel: React.FC<InRoomChatPanelProps> = ({
       document.body.removeChild(link);
       setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
     } catch {
-      // Fallback: Cloudinary fl_attachment or direct open
-      const fallbackUrl = url.includes('/upload/')
-        ? url.replace('/upload/', '/upload/fl_attachment/')
-        : url;
+      // Fallback: mở trực tiếp URL gốc (không gắn fl_attachment vào /raw/upload/ vì Cloudinary không hỗ trợ)
+      const fallbackUrl =
+        url.includes('/image/upload/')
+          ? url.replace('/image/upload/', '/image/upload/fl_attachment/')
+          : url;
       window.open(fallbackUrl, '_blank', 'noopener,noreferrer');
     } finally {
       setDownloadingUrl(null);
@@ -378,45 +401,49 @@ export const InRoomChatPanel: React.FC<InRoomChatPanelProps> = ({
         </div>
       </form>
 
-      {/* In-app Image Lightbox Modal (không mở tab mới) */}
-      {lightboxImage && (
-        <div
-          onClick={() => setLightboxImage(null)}
-          className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4 backdrop-blur-xs animate-in fade-in duration-150 cursor-zoom-out"
-        >
+      {/* In-app Image Lightbox Modal rendered via Portal above controls bar */}
+      {lightboxImage &&
+        createPortal(
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="relative max-w-4xl max-h-[90vh] flex flex-col items-center cursor-default"
+            onClick={() => setLightboxImage(null)}
+            className="fixed inset-0 z-[9999] bg-black/85 flex items-center justify-center p-4 backdrop-blur-xs animate-in fade-in duration-150 cursor-zoom-out"
           >
-            <div className="absolute -top-11 right-0 flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => handleDownloadFile(lightboxImage.url, lightboxImage.name || 'image.png')}
-                title="Tải ảnh về"
-                className="p-1.5 rounded-full bg-white/20 hover:bg-white/35 text-white transition-colors cursor-pointer"
-              >
-                <Download className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setLightboxImage(null)}
-                title="Đóng"
-                className="p-1.5 rounded-full bg-white/20 hover:bg-white/35 text-white transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative max-w-4xl max-h-[90vh] flex flex-col items-center cursor-default"
+            >
+              <div className="absolute -top-11 right-0 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleDownloadFile(lightboxImage.url, lightboxImage.name || 'image.png')
+                  }
+                  title="Tải ảnh về"
+                  className="p-1.5 rounded-full bg-white/20 hover:bg-white/35 text-white transition-colors cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLightboxImage(null)}
+                  title="Đóng"
+                  className="p-1.5 rounded-full bg-white/20 hover:bg-white/35 text-white transition-colors cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <img
+                src={lightboxImage.url}
+                alt={lightboxImage.name || 'Ảnh chi tiết'}
+                className="max-h-[82vh] max-w-full rounded-2xl object-contain shadow-2xl"
+              />
+              {lightboxImage.name && (
+                <p className="text-xs text-white/80 font-medium mt-2">{lightboxImage.name}</p>
+              )}
             </div>
-            <img
-              src={lightboxImage.url}
-              alt={lightboxImage.name || 'Ảnh chi tiết'}
-              className="max-h-[82vh] max-w-full rounded-2xl object-contain shadow-2xl"
-            />
-            {lightboxImage.name && (
-              <p className="text-xs text-white/80 font-medium mt-2">{lightboxImage.name}</p>
-            )}
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </aside>
   );
 };
