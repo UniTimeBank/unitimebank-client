@@ -131,14 +131,14 @@ export const postApi = baseApi.injectEndpoints({
       providesTags: (_result, _error, id) => [{ type: 'Post', id }],
     }),
 
-    // 11. Tạo bài tìm người dạy mới (tự quy đổi 1p = 1 Credit)
+    // 11. Tạo bài tìm người dạy mới (tự quy đổi 1p = 1 Credit và ký quỹ)
     createLearnerRequest: builder.mutation<LearnerRequest, CreateLearnerRequestDto>({
       query: (body) => ({
         url: '/posts/learner',
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['Post'],
+      invalidatesTags: ['Post', 'Wallet'],
     }),
 
     // 12. Cập nhật bài yêu cầu
@@ -151,13 +151,13 @@ export const postApi = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, { id }) => [{ type: 'Post', id }, 'Post'],
     }),
 
-    // 13. Hủy bài yêu cầu
+    // 13. Hủy bài yêu cầu (hoàn trả Credit ký quỹ)
     cancelLearnerRequest: builder.mutation<LearnerRequest, string>({
       query: (id) => ({
         url: `/posts/learner/${id}`,
         method: 'DELETE',
       }),
-      invalidatesTags: ['Post'],
+      invalidatesTags: ['Post', 'Wallet'],
     }),
 
     // 14. Tìm kiếm đa chiều kết hợp

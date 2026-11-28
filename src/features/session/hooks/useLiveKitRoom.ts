@@ -63,6 +63,7 @@ export const useLiveKitRoom = ({
   const [activeSpeakers, setActiveSpeakers] = useState<string[]>([]);
   const [screenShareTrack, setScreenShareTrack] = useState<{
     participantIdentity: string;
+    participantName: string;
     track: Track;
   } | null>(null);
 
@@ -147,6 +148,19 @@ export const useLiveKitRoom = ({
         }
 
         updateParticipants();
+
+        // Check if any remote participant is already sharing their screen
+        for (const rp of currentRoom.remoteParticipants.values()) {
+          const existingSharePub = rp.getTrackPublication(Track.Source.ScreenShare);
+          if (existingSharePub?.track) {
+            setScreenShareTrack({
+              participantIdentity: rp.identity,
+              participantName: rp.name || rp.identity,
+              track: existingSharePub.track,
+            });
+            break;
+          }
+        }
       })
       .on(RoomEvent.Disconnected, () => {
         if (!isMounted) return;
@@ -162,6 +176,9 @@ export const useLiveKitRoom = ({
       })
       .on(RoomEvent.ParticipantDisconnected, (participant) => {
         toast.info(`${participant.name || 'Người tham gia'} đã rời phòng.`);
+        setScreenShareTrack((prev) =>
+          prev?.participantIdentity === participant.identity ? null : prev,
+        );
         updateParticipants();
         onParticipantDisconnected?.(participant);
       })
@@ -175,11 +192,21 @@ export const useLiveKitRoom = ({
       })
       .on(
         RoomEvent.TrackSubscribed,
-        (track: RemoteTrack, publication: RemoteTrackPublication, participant: RemoteParticipant) => {
+        (track: RemoteTrack, _publication: RemoteTrackPublication, participant: RemoteParticipant) => {
           updateParticipants();
           if (track.source === Track.Source.ScreenShare) {
+            const sharerName = participant.name || participant.identity;
+            // Enforce single active screen share: automatically stop local screen share if another user starts sharing
+            if (currentRoom.localParticipant?.isScreenShareEnabled) {
+              currentRoom.localParticipant
+                .setScreenShareEnabled(false)
+                .catch((err) => console.warn('Failed to auto-stop local screen share:', err));
+              setIsScreenSharing(false);
+              toast.info(`${sharerName} đang chia sẻ màn hình. Chia sẻ của bạn đã tự động tắt.`);
+            }
             setScreenShareTrack({
               participantIdentity: participant.identity,
+              participantName: sharerName,
               track,
             });
           }
@@ -211,10 +238,25 @@ export const useLiveKitRoom = ({
         }
         if (pub.source === Track.Source.ScreenShare && pub.track) {
           setIsScreenSharing(true);
+          const localName = currentRoom.localParticipant.name || 'Bạn';
           setScreenShareTrack({
             participantIdentity: currentRoom.localParticipant.identity,
+            participantName: localName,
             track: pub.track,
           });
+          // Notify other participants to stop their screen share so only 1 screen share is active at a time
+          try {
+            const takeoverPayload = new TextEncoder().encode(
+              JSON.stringify({
+                type: 'SCREEN_SHARE_TAKEOVER',
+                sharerIdentity: currentRoom.localParticipant.identity,
+                sharerName: localName,
+              }),
+            );
+            currentRoom.localParticipant
+              .publishData(takeoverPayload, { reliable: true })
+              .catch(() => {});
+          } catch {}
         }
       })
       .on(RoomEvent.LocalTrackUnpublished, (pub) => {
@@ -233,12 +275,26 @@ export const useLiveKitRoom = ({
           );
         }
       })
-      .on(RoomEvent.DataReceived, (payload: Uint8Array, participant?: RemoteParticipant) => {
+      .on(RoomEvent.DataReceived, (payload: Uint8Array, _participant?: RemoteParticipant) => {
         try {
           const text = new TextDecoder().decode(payload);
           const parsed = JSON.parse(text);
           if (parsed && parsed.type === 'CHAT_MESSAGE' && parsed.payload) {
             onDataReceivedRef.current?.(parsed.payload);
+          } else if (
+            parsed &&
+            parsed.type === 'SCREEN_SHARE_TAKEOVER' &&
+            parsed.sharerIdentity !== currentRoom.localParticipant?.identity
+          ) {
+            if (currentRoom.localParticipant?.isScreenShareEnabled) {
+              currentRoom.localParticipant
+                .setScreenShareEnabled(false)
+                .catch((err) => console.warn('Failed to stop local screen share on takeover:', err));
+              setIsScreenSharing(false);
+              toast.info(
+                `${parsed.sharerName || 'Thành viên khác'} đã bắt đầu chia sẻ màn hình. Chia sẻ của bạn đã tự động tắt.`,
+              );
+            }
           }
         } catch (err) {
           console.warn('Error handling RoomEvent.DataReceived:', err);
