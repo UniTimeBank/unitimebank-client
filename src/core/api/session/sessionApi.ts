@@ -164,7 +164,7 @@ export const sessionApi = baseApi.injectEndpoints({
       query: ({ roomId, participantId, isMuted }) => ({
         url: `/rooms/${roomId}/mute/${participantId}`,
         method: 'POST',
-        body: { isMuted },
+        body: { participantId, isMuted },
       }),
     }),
 
@@ -176,7 +176,7 @@ export const sessionApi = baseApi.injectEndpoints({
       query: ({ roomId, participantId, reason }) => ({
         url: `/rooms/${roomId}/kick/${participantId}`,
         method: 'POST',
-        body: { reason },
+        body: { participantId, reason },
       }),
     }),
 
@@ -188,7 +188,7 @@ export const sessionApi = baseApi.injectEndpoints({
       query: ({ roomId, participantId, reason }) => ({
         url: `/rooms/${roomId}/block/${participantId}`,
         method: 'POST',
-        body: { reason },
+        body: { participantId, reason },
       }),
     }),
   }),
