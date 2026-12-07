@@ -1,9 +1,32 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate, useLocation, useParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
-import { Eye, Pencil, Share2, Plus, TrendingUp, Sprout, ArrowLeft, Loader2, GraduationCap, BookOpen, Sparkles, ShieldCheck } from 'lucide-react';
+import {
+  Eye,
+  Pencil,
+  Share2,
+  Plus,
+  TrendingUp,
+  Sprout,
+  ArrowLeft,
+  Loader2,
+  GraduationCap,
+  BookOpen,
+  Sparkles,
+  ShieldCheck,
+  Calendar,
+  Clock,
+  Award,
+  AlertTriangle,
+  CheckCircle2,
+} from 'lucide-react';
 
 import { SidebarBookingCard } from '@/features/schedule';
+import { PostStatus } from '@/features/post/types';
+import { useGetMentorPostsQuery } from '@/core/api/post/postApi';
+import { useCreateMentorPostBookingMutation } from '@/core/api/booking/bookingApi';
+import { useGetMyWalletQuery } from '@/core/api/wallet/walletApi';
+import { Button, Modal } from '@/shared/components/ui';
 
 import {
   EditProfileModal,
@@ -84,6 +107,101 @@ export const UserProfilePage: React.FC = () => {
   const [isCreditTasksOpen, setIsCreditTasksOpen] = useState(false);
   const [isTrustScoreModalOpen, setIsTrustScoreModalOpen] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
+
+  // Real 1:1 Booking from Public Profile (select Mentor's published skill/post + escrow)
+  const { data: publishedMentorPostsData, isLoading: isMentorPostsLoading } =
+    useGetMentorPostsQuery(
+      { status: PostStatus.PUBLISHED, limit: 100 },
+      { skip: !isOtherUser || viewMode !== 'PUBLIC' },
+    );
+
+  const mentorTeachingPosts = useMemo(() => {
+    if (!isOtherUser || !userId || !publishedMentorPostsData?.items) return [];
+    return publishedMentorPostsData.items.filter(
+      (post) => String(post.mentorId) === String(userId) && post.status === PostStatus.PUBLISHED,
+    );
+  }, [isOtherUser, userId, publishedMentorPostsData]);
+
+  const { data: myWallet } = useGetMyWalletQuery(undefined, {
+    skip: !isOtherUser,
+  });
+  const availableBalance = myWallet?.availableBalance ?? 0;
+
+  const [createMentorPostBooking, { isLoading: isProfileBookingLoading }] =
+    useCreateMentorPostBookingMutation();
+
+  const [profileBookingModal, setProfileBookingModal] = useState<{
+    isOpen: boolean;
+    date: string;
+    slot: { startTime: string; endTime: string };
+    selectedPostId: string;
+    note: string;
+  } | null>(null);
+
+  const profileBookingDuration = useMemo(() => {
+    if (!profileBookingModal) return 0;
+    const [startH, startM] = profileBookingModal.slot.startTime.split(':').map(Number);
+    const [endH, endM] = profileBookingModal.slot.endTime.split(':').map(Number);
+    const diff = endH * 60 + endM - (startH * 60 + startM);
+    return diff > 0 ? diff : 60;
+  }, [profileBookingModal]);
+
+  const isProfileBookingInsufficientCredit = Boolean(
+    profileBookingModal && availableBalance < profileBookingDuration,
+  );
+
+  // Auto-select first available post once mentor's posts finish loading
+  useEffect(() => {
+    if (
+      profileBookingModal?.isOpen &&
+      !profileBookingModal.selectedPostId &&
+      mentorTeachingPosts.length > 0
+    ) {
+      setProfileBookingModal((prev) =>
+        prev ? { ...prev, selectedPostId: mentorTeachingPosts[0]._id } : null,
+      );
+    }
+  }, [profileBookingModal?.isOpen, profileBookingModal?.selectedPostId, mentorTeachingPosts]);
+
+  const handleConfirmProfileBooking = async () => {
+    if (!profileBookingModal) return;
+
+    if (!profileBookingModal.selectedPostId) {
+      toast.error('Vui lòng chọn kỹ năng / bài dạy bạn muốn đặt lịch.');
+      return;
+    }
+
+    if (isProfileBookingInsufficientCredit) {
+      toast.error(
+        `Số dư ví không đủ (${availableBalance}/${profileBookingDuration} Credit). Vui lòng tích lũy thêm Credit.`,
+      );
+      return;
+    }
+
+    try {
+      const { date, slot, selectedPostId, note } = profileBookingModal;
+      const scheduledStart = new Date(`${date}T${slot.startTime}:00`).toISOString();
+      const scheduledEnd = new Date(`${date}T${slot.endTime}:00`).toISOString();
+
+      await createMentorPostBooking({
+        mentorPostId: selectedPostId,
+        scheduledStart,
+        scheduledEnd,
+        note: note.trim() || undefined,
+      }).unwrap();
+
+      toast.success(
+        `Đã gửi yêu cầu đặt lịch tới ${userName} và tạm giữ ${profileBookingDuration} Credit an toàn!`,
+      );
+      setProfileBookingModal(null);
+      navigate('/manage/bookings?role=LEARNING&tab=PENDING');
+    } catch (err: unknown) {
+      const msg =
+        (err as { data?: { message?: string } })?.data?.message ||
+        'Không thể gửi yêu cầu đặt lịch. Vui lòng thử lại sau.';
+      toast.error(msg);
+    }
+  };
 
   useEffect(() => {
     setViewMode(isOtherUser ? 'PUBLIC' : 'MYSELF');
@@ -656,6 +774,19 @@ export const UserProfilePage: React.FC = () => {
                   <SidebarBookingCard
                     mentorId={isOtherUser ? userId : profile?.userId || profile?.id || 'sample-id'}
                     mentorName={userName}
+                    onPrimaryAction={(date, slot) => {
+                      if (!isOtherUser) {
+                        toast('Bạn đang ở chế độ xem trước hồ sơ của chính mình.');
+                        return;
+                      }
+                      setProfileBookingModal({
+                        isOpen: true,
+                        date,
+                        slot: { startTime: slot.startTime, endTime: slot.endTime },
+                        selectedPostId: mentorTeachingPosts[0]?._id || '',
+                        note: '',
+                      });
+                    }}
                   />
 
                   {/* Expertise Track Card */}
@@ -713,6 +844,189 @@ export const UserProfilePage: React.FC = () => {
         userId={isOtherUser ? userId || '' : profile?.userId || profile?.id || ''}
         userName={userName}
       />
+
+      {/* Real 1:1 Booking Modal from Public Profile (Skill / Post Selection + Escrow) */}
+      <Modal
+        isOpen={Boolean(profileBookingModal?.isOpen)}
+        onClose={() => !isProfileBookingLoading && setProfileBookingModal(null)}
+        title="Xác nhận Đặt lịch học 1-1"
+        description={`Chọn kỹ năng muốn học cùng ${userName} và xác nhận ký quỹ`}
+        size="lg"
+      >
+        {profileBookingModal && (
+          <div className="space-y-5">
+            {/* Selected Date & Slot Summary */}
+            <div className="p-4 bg-gray-50 rounded-2xl border border-gray-100 grid grid-cols-2 gap-3 text-xs">
+              <div className="flex items-center gap-2 text-gray-700">
+                <Calendar className="w-4 h-4 text-primary-600 shrink-0" />
+                <span className="font-bold">{profileBookingModal.date}</span>
+              </div>
+              <div className="flex items-center gap-2 text-gray-700">
+                <Clock className="w-4 h-4 text-primary-600 shrink-0" />
+                <span className="font-bold">
+                  {profileBookingModal.slot.startTime} - {profileBookingModal.slot.endTime}
+                </span>
+              </div>
+            </div>
+
+            {/* Skill / Mentor Post Picker */}
+            <div className="space-y-2">
+              <label className="block text-xs font-bold text-gray-700">
+                Chọn kỹ năng / bài dạy muốn đặt lịch <span className="text-rose-500">*</span>
+              </label>
+
+              {isMentorPostsLoading ? (
+                <div className="flex items-center gap-2 p-4 rounded-xl bg-gray-50 border border-gray-100 text-xs text-gray-500">
+                  <Loader2 className="w-4 h-4 animate-spin text-primary-600" />
+                  <span>Đang tải danh sách kỹ năng & bài dạy của {userName}...</span>
+                </div>
+              ) : mentorTeachingPosts.length === 0 ? (
+                <div className="flex items-start gap-2.5 p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold">Gia sư chưa có bài dạy nào đang mở</p>
+                    <p className="text-[11px] text-amber-700 mt-0.5">
+                      Để đặt lịch học 1-1, gia sư cần đăng ít nhất 1 bài dạy công khai. Bạn có thể xem các gia sư khác tại trang Khám phá.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
+                  {mentorTeachingPosts.map((post) => {
+                    const isSelected = profileBookingModal.selectedPostId === post._id;
+                    const postSkills = post.tags?.map((t) => t.skillName).filter(Boolean) || [];
+                    return (
+                      <button
+                        key={post._id}
+                        type="button"
+                        onClick={() =>
+                          setProfileBookingModal((prev) =>
+                            prev ? { ...prev, selectedPostId: post._id } : null,
+                          )
+                        }
+                        className={`w-full text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
+                          isSelected
+                            ? 'border-primary-600 bg-primary-50/50 ring-1 ring-primary-500/30'
+                            : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50/50'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="space-y-1.5 min-w-0">
+                            <p className="text-xs sm:text-sm font-bold text-gray-900 line-clamp-1">
+                              {post.title}
+                            </p>
+                            {postSkills.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5">
+                                {postSkills.slice(0, 5).map((skill) => (
+                                  <span
+                                    key={skill}
+                                    className="px-2 py-0.5 rounded-md bg-white border border-gray-200 text-[10px] font-bold text-primary-700"
+                                  >
+                                    {skill}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                          <CheckCircle2
+                            className={`w-4 h-4 shrink-0 mt-0.5 transition-colors ${
+                              isSelected ? 'text-primary-600' : 'text-gray-300'
+                            }`}
+                          />
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Optional Note */}
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-gray-700">
+                Lời nhắn gửi Mentor (Nhu cầu, câu hỏi cần giải đáp):
+              </label>
+              <textarea
+                value={profileBookingModal.note}
+                onChange={(e) =>
+                  setProfileBookingModal((prev) =>
+                    prev ? { ...prev, note: e.target.value } : null,
+                  )
+                }
+                placeholder="Ví dụ: Em muốn ôn tập phần trọng tâm và giải đáp bài tập..."
+                rows={3}
+                className="w-full p-3 bg-white border border-gray-200 rounded-xl text-xs font-medium placeholder:text-gray-400 focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition-all resize-none"
+              />
+            </div>
+
+            {/* Credit Breakdown */}
+            <div className="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-slate-200/80 text-xs">
+              <span className="text-slate-600 font-medium">
+                Chi phí ký quỹ ({profileBookingDuration} phút):
+              </span>
+              <span className="font-extrabold text-slate-900">
+                {profileBookingDuration} Credit
+              </span>
+            </div>
+
+            {/* Insufficient Credit Warning vs Escrow Guarantee */}
+            {isProfileBookingInsufficientCredit ? (
+              <div className="flex items-start gap-2 p-3 bg-rose-50 rounded-xl border border-rose-200 text-[11px] text-rose-800 font-medium">
+                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-bold">
+                    Số dư ví không đủ ({availableBalance}/{profileBookingDuration} Credit).
+                  </span>
+                  <p className="text-[10px] text-rose-600 font-normal mt-0.5">
+                    Hệ thống sẽ thực hiện ký quỹ ngay khi gửi yêu cầu. Vui lòng tích lũy thêm Credit để tiếp tục.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-start gap-2 p-3 bg-emerald-50 rounded-xl border border-emerald-100 text-[11px] text-emerald-800 font-medium">
+                <Award className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                <span>
+                  Số Credit ({profileBookingDuration} Credit) sẽ được{' '}
+                  <strong>tạm giữ ký quỹ an toàn</strong> ngay khi gửi yêu cầu. Nếu Gia sư từ chối hoặc quá 24h không phản hồi, Credit sẽ hoàn trả 100%.
+                </span>
+              </div>
+            )}
+
+            {/* Modal Actions */}
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="md"
+                onClick={() => setProfileBookingModal(null)}
+                disabled={isProfileBookingLoading}
+                className="rounded-xl border-gray-200 text-gray-700 font-bold text-xs"
+              >
+                Hủy bỏ
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                size="md"
+                onClick={handleConfirmProfileBooking}
+                disabled={
+                  isProfileBookingLoading ||
+                  isProfileBookingInsufficientCredit ||
+                  !profileBookingModal.selectedPostId ||
+                  mentorTeachingPosts.length === 0
+                }
+                className="rounded-xl bg-primary-700 hover:bg-primary-800 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs px-6 shadow-xs"
+              >
+                {isProfileBookingLoading
+                  ? 'Đang gửi...'
+                  : isProfileBookingInsufficientCredit
+                    ? 'Số dư không đủ'
+                    : 'Xác nhận Đặt lịch & Ký quỹ'}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

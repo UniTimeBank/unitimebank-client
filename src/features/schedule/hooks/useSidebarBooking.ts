@@ -406,9 +406,9 @@ export const useSidebarBooking = (props: SidebarBookingCardProps) => {
       return;
     }
 
-    toast.success(
-      'Đã gửi yêu cầu đặt lịch!',
-      `Ngày: ${dayMonthLabel} (${selectedSlot.startTime} - ${selectedSlot.endTime}) với ${displayName}`,
+    toast.error(
+      'Không thể gửi yêu cầu đặt lịch',
+      'Vui lòng chọn một bài dạy cụ thể để tiến hành đặt lịch và ký quỹ.',
     );
   };
 
