@@ -11,6 +11,7 @@ import {
   useGetBookingByIdQuery,
   useCompleteBookingMutation,
 } from '@/core/api/booking';
+import { BookingStatus } from '@/features/management/types';
 import { useLiveKitRoom, useSessionSocket, useInRoomChat, useSessionRecorder } from '../hooks';
 import type { InRoomChatMessage } from '../types';
 import type { DirectUploadAsset } from '@/core/api/upload';
@@ -26,7 +27,7 @@ import {
 } from '../components';
 import { ReportViolationModal } from '@/features/moderation';
 import { Modal, Button } from '@/shared/components/ui';
-import { Loader2, AlertCircle, ArrowLeft, LogOut } from 'lucide-react';
+import { Loader2, AlertCircle, ArrowLeft, LogOut, ShieldAlert } from 'lucide-react';
 import { toast } from '@/shared/utils';
 
 export const OneOnOneRoomPage: React.FC = () => {
@@ -63,6 +64,13 @@ export const OneOnOneRoomPage: React.FC = () => {
   const [isReportOpen, setIsReportOpen] = useState(false);
   const [isRecordingsModalOpen, setIsRecordingsModalOpen] = useState(false);
   const [reportInitialFiles, setReportInitialFiles] = useState<File[] | undefined>(undefined);
+  const [isDisputed, setIsDisputed] = useState(false);
+
+  useEffect(() => {
+    if (bookingDetail?.status === BookingStatus.DISPUTED) {
+      setIsDisputed(true);
+    }
+  }, [bookingDetail?.status]);
 
   // In-App Screen Recording (Tổng hạn mức tích lũy tối đa 100MB)
   const {
@@ -268,29 +276,37 @@ export const OneOnOneRoomPage: React.FC = () => {
       const endTime = new Date(bookingDetail.scheduledEnd).getTime();
       if (Date.now() >= endTime) {
         setHasAutoEnded(true);
-        if (bookingId) {
-          completeBookingMutation(bookingId)
-            .unwrap()
-            .catch((err) => {
+        const finalizeAndExit = async () => {
+          let frozen = isDisputed || bookingDetail?.status === BookingStatus.DISPUTED;
+          if (bookingId) {
+            try {
+              const updated = await completeBookingMutation(bookingId).unwrap();
+              if (updated?.status === BookingStatus.DISPUTED) {
+                frozen = true;
+              }
+            } catch (err) {
               console.warn('Auto-complete booking call error:', err);
-            });
-        }
-        disconnect();
-        navigate('/manage/bookings', {
-          replace: true,
-          state: {
-            sessionEnded: {
-              creditsTransferred: bookingDetail?.totalCreditEscrowed || 0,
-              durationFormatted: `${bookingDetail?.durationMinutes || 60} phút`,
-              isHost: isMentor,
-              bookingId,
-              sessionType: 'ONE_ON_ONE',
-              mentorId: bookingDetail?.mentorId,
-              mentorName: bookingDetail?.mentorName || partnerName,
-              mentorAvatar: bookingDetail?.mentorAvatar || partnerAvatar,
+            }
+          }
+          disconnect();
+          navigate('/manage/bookings', {
+            replace: true,
+            state: {
+              sessionEnded: {
+                creditsTransferred: frozen ? 0 : bookingDetail?.totalCreditEscrowed || 0,
+                escrowFrozen: frozen,
+                durationFormatted: `${bookingDetail?.durationMinutes || 60} phút`,
+                isHost: isMentor,
+                bookingId,
+                sessionType: 'ONE_ON_ONE',
+                mentorId: bookingDetail?.mentorId,
+                mentorName: bookingDetail?.mentorName || partnerName,
+                mentorAvatar: bookingDetail?.mentorAvatar || partnerAvatar,
+              },
             },
-          },
-        });
+          });
+        };
+        void finalizeAndExit();
       }
     }
   }, [
@@ -298,6 +314,7 @@ export const OneOnOneRoomPage: React.FC = () => {
     bookingDetail,
     hasAutoEnded,
     isJoining,
+    isDisputed,
     disconnect,
     bookingId,
     completeBookingMutation,
@@ -315,11 +332,13 @@ export const OneOnOneRoomPage: React.FC = () => {
   const handleConfirmLeave = () => {
     setIsLeaveModalOpen(false);
     disconnect();
+    const frozen = isDisputed || bookingDetail?.status === BookingStatus.DISPUTED;
     navigate('/manage/bookings', {
       replace: true,
       state: {
         sessionEnded: {
-          creditsTransferred: bookingDetail?.totalCreditEscrowed || 0,
+          creditsTransferred: frozen ? 0 : bookingDetail?.totalCreditEscrowed || 0,
+          escrowFrozen: frozen,
           durationFormatted: `${elapsedMinutes} phút`,
           isHost: isMentor,
           bookingId,
@@ -431,6 +450,15 @@ export const OneOnOneRoomPage: React.FC = () => {
         userName={displayName}
       />
 
+      {isDisputed && (
+        <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 flex items-center justify-center gap-2 text-xs font-medium text-amber-800">
+          <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
+          <span>
+            Buổi học đang có báo cáo vi phạm — Khoản Credit ký quỹ sẽ được tạm giữ chờ Kiểm duyệt viên xử lý.
+          </span>
+        </div>
+      )}
+
       {/* 2. Main Stage (2 Columns: Spotlight Video + Sidebar) */}
       <main className="flex-1 p-3 sm:p-4 lg:p-5 flex flex-col lg:flex-row gap-4 overflow-hidden min-h-0">
         {/* Left Column: Spotlight Video View (Takes all remaining width) */}
@@ -518,7 +546,14 @@ export const OneOnOneRoomPage: React.FC = () => {
         targetId={bookingId}
         initialFiles={reportInitialFiles}
         onSuccess={() => {
-          toast.success('Báo cáo vi phạm đã được gửi đến ban kiểm duyệt.');
+          if (!isMentor) {
+            setIsDisputed(true);
+            toast.success(
+              'Báo cáo vi phạm đã được gửi. Khoản Credit ký quỹ sẽ được tạm giữ cho đến khi Kiểm duyệt viên xử lý.',
+            );
+          } else {
+            toast.success('Báo cáo vi phạm đã được gửi đến ban kiểm duyệt.');
+          }
           setIsReportOpen(false);
           setReportInitialFiles(undefined);
         }}

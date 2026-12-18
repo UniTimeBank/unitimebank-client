@@ -125,6 +125,7 @@ export const useManageBookings = () => {
     return scopedBookings.filter((b) => {
       if (
         b.status === BookingStatus.COMPLETED ||
+        b.status === BookingStatus.DISPUTED ||
         b.status === BookingStatus.CANCELLED ||
         b.status === BookingStatus.REJECTED ||
         b.status === BookingStatus.NO_SHOW ||

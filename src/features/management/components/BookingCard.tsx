@@ -58,6 +58,7 @@ export const BookingCard: React.FC<BookingCardProps> = ({
 
   const isConfirmed =
     booking.status === BookingStatus.CONFIRMED || booking.status === BookingStatus.STARTED;
+  const isDisputed = booking.status === BookingStatus.DISPUTED;
   const isCompleted = booking.status === BookingStatus.COMPLETED;
   const isExpired = booking.status === BookingStatus.EXPIRED;
   const isCancelledOrRejected =
@@ -197,6 +198,13 @@ export const BookingCard: React.FC<BookingCardProps> = ({
                 </span>
               )}
 
+              {isDisputed && (
+                <span className="px-2 py-0.5 rounded text-xs font-medium bg-amber-50 text-amber-800 border border-amber-300 inline-flex items-center gap-1">
+                  <Shield className="w-3 h-3 text-amber-600" />
+                  Đang tranh chấp · Tạm giữ Credit
+                </span>
+              )}
+
               {isCompleted && (
                 <span className="px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-700">
                   Hoàn thành
@@ -252,6 +260,13 @@ export const BookingCard: React.FC<BookingCardProps> = ({
             {booking.note && (
               <p className="text-xs text-gray-500 italic pt-0.5 truncate">
                 "{booking.note}"
+              </p>
+            )}
+
+            {/* Disputed escrow freeze notice */}
+            {isDisputed && (
+              <p className="text-xs text-amber-800 bg-amber-50/80 border border-amber-200 rounded-lg px-2.5 py-1.5 font-medium mt-1">
+                Khoản ký quỹ {booking.totalCreditEscrowed} Credit đang được tạm giữ chờ Kiểm duyệt viên xử lý.
               </p>
             )}
 

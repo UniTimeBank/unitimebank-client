@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Clock, Coins, Star, Compass, UserCheck, CheckCircle2 } from 'lucide-react';
+import { Clock, Coins, Star, Compass, UserCheck, CheckCircle2, ShieldAlert } from 'lucide-react';
 import { Modal, Button } from '@/shared/components/ui';
 import { PostSessionRatingModal } from '@/features/moderation';
 import { useGetMyRatedSessionsQuery } from '@/core/api/moderation';
 
 export interface SessionEndedData {
   creditsTransferred?: number;
+  escrowFrozen?: boolean;
   durationFormatted?: string;
   isHost?: boolean;
   bookingId?: string;
@@ -37,6 +38,7 @@ export const SessionEndedModal: React.FC<SessionEndedModalProps> = ({
   isOpen,
   onClose,
   creditsTransferred = 0,
+  escrowFrozen = false,
   durationFormatted = '00:00',
   isHost = false,
   bookingId,
@@ -188,30 +190,48 @@ export const SessionEndedModal: React.FC<SessionEndedModalProps> = ({
                 <span>{isHost ? 'Credit nhận được' : 'Credit sử dụng'}</span>
               </div>
               <div className="flex items-baseline gap-1.5">
-                <p
-                  className={`text-sm sm:text-base font-bold tracking-tight ${
-                    isHost
-                      ? 'text-emerald-600'
-                      : creditsTransferred > 0
-                      ? 'text-slate-800'
-                      : 'text-slate-700'
-                  }`}
-                >
-                  {isHost
-                    ? `+${creditsTransferred}`
-                    : creditsTransferred > 0
-                    ? `-${creditsTransferred}`
-                    : '0'}{' '}
-                  <span className="text-[11px] font-normal text-slate-400">Credit</span>
-                </p>
-                {!isHost && creditsTransferred === 0 && sessionType === 'GROUP' && (
-                  <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/60">
-                    Miễn phí 5p
-                  </span>
+                {escrowFrozen ? (
+                  <p className="text-sm sm:text-base font-bold tracking-tight text-amber-700">
+                    Tạm giữ
+                  </p>
+                ) : (
+                  <>
+                    <p
+                      className={`text-sm sm:text-base font-bold tracking-tight ${
+                        isHost
+                          ? 'text-emerald-600'
+                          : creditsTransferred > 0
+                          ? 'text-slate-800'
+                          : 'text-slate-700'
+                      }`}
+                    >
+                      {isHost
+                        ? `+${creditsTransferred}`
+                        : creditsTransferred > 0
+                        ? `-${creditsTransferred}`
+                        : '0'}{' '}
+                      <span className="text-[11px] font-normal text-slate-400">Credit</span>
+                    </p>
+                    {!isHost && creditsTransferred === 0 && sessionType === 'GROUP' && (
+                      <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                        Miễn phí 5p
+                      </span>
+                    )}
+                  </>
                 )}
               </div>
             </div>
           </div>
+
+          {/* Cảnh báo tạm giữ Credit khi có báo cáo tranh chấp */}
+          {escrowFrozen && (
+            <div className="flex items-start gap-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium leading-relaxed">
+              <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <span>
+                Buổi học đang có báo cáo vi phạm. Khoản Credit ký quỹ đang được tạm giữ và chỉ được cộng/hoàn sau khi Kiểm duyệt viên xử lý.
+              </span>
+            </div>
+          )}
 
           {/* Đã đánh giá xong trước đó */}
           {!isHost && hasAlreadyRated && (
