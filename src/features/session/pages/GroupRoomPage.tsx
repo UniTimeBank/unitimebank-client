@@ -37,7 +37,7 @@ import {
 } from '../components';
 import { ReportViolationModal } from '@/features/moderation';
 import { Modal, Button } from '@/shared/components/ui';
-import { Loader2, AlertTriangle, ArrowLeft, PauseCircle, Clock, LogOut, Power } from 'lucide-react';
+import { Loader2, AlertTriangle, ArrowLeft, PauseCircle, Clock, LogOut, Power, ShieldAlert } from 'lucide-react';
 import { toast } from '@/shared/utils';
 
 export const GroupRoomPage: React.FC = () => {
@@ -122,6 +122,15 @@ export const GroupRoomPage: React.FC = () => {
     }
   }, [isEscrowModalOpen, isHost, refetchStats]);
   const [isReportOpen, setIsReportOpen] = useState(false);
+  const [isDisputed, setIsDisputed] = useState(false);
+  const isDisputedRef = useRef(false);
+
+  useEffect(() => {
+    if (roomStats?.isDisputed) {
+      setIsDisputed(true);
+      isDisputedRef.current = true;
+    }
+  }, [roomStats?.isDisputed]);
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false);
   const [isCloseModalOpen, setIsCloseModalOpen] = useState(false);
   const [isParticipantsOpen, setIsParticipantsOpen] = useState(false);
@@ -238,7 +247,8 @@ export const GroupRoomPage: React.FC = () => {
             replace: true,
             state: {
               sessionEnded: {
-                creditsTransferred: heartbeatRef.current.totalCreditsCharged,
+                creditsTransferred: isDisputedRef.current ? 0 : heartbeatRef.current.totalCreditsCharged,
+                escrowFrozen: isDisputedRef.current,
                 isHost: false,
                 roomId: tokenData?.roomId || roomId,
                 sessionType: 'GROUP',
@@ -564,7 +574,8 @@ export const GroupRoomPage: React.FC = () => {
             replace: true,
             state: {
               sessionEnded: {
-                creditsTransferred: heartbeatRef.current.totalCreditsCharged,
+                creditsTransferred: isDisputedRef.current ? 0 : heartbeatRef.current.totalCreditsCharged,
+                escrowFrozen: isDisputedRef.current,
                 isHost: false,
                 roomId: tokenData?.roomId || roomId,
                 sessionType: 'GROUP',
@@ -663,14 +674,26 @@ export const GroupRoomPage: React.FC = () => {
 
   const handleConfirmCloseRoom = useCallback(async () => {
     if (!roomId) return;
+    let frozen = isDisputed || Boolean(roomStats?.isDisputed);
+    let transferred = hostAccumulatedCredits;
     try {
+      const closeRes = await closeGroupRoom(roomId).unwrap();
+      frozen = Boolean(closeRes?.escrowFrozen || closeRes?.status === 'DISPUTED' || frozen);
+      if (typeof closeRes?.creditsTransferred === 'number') {
+        transferred = closeRes.creditsTransferred;
+      }
       // Phát tín hiệu đóng phòng ngay qua LiveKit WebRTC DataChannel để toàn bộ học viên bị out tức thì
       await publishControlEvent({
         action: 'ROOM_CLOSED',
-        message: 'Chủ phòng đã kết thúc phòng học nhóm.',
+        message: frozen
+          ? 'Chủ phòng đã kết thúc phòng học nhóm. Quỹ Credit đang được tạm giữ chờ Kiểm duyệt viên xử lý.'
+          : 'Chủ phòng đã kết thúc phòng học nhóm.',
       });
-      await closeGroupRoom(roomId).unwrap();
-      toast.success('Đã đóng phòng học nhóm thành công.');
+      toast.success(
+        frozen
+          ? 'Đã đóng phòng. Quỹ Credit đang được tạm giữ chờ Kiểm duyệt viên xử lý.'
+          : 'Đã đóng phòng học nhóm thành công.',
+      );
     } catch (err) {
       console.error('Error closing group room:', err);
       toast.error('Không thể đóng phòng học, vui lòng thử lại.');
@@ -681,18 +704,21 @@ export const GroupRoomPage: React.FC = () => {
         replace: true,
         state: {
           sessionEnded: {
-            creditsTransferred: hostAccumulatedCredits,
+            creditsTransferred: frozen ? 0 : transferred,
+            escrowFrozen: frozen,
             isHost: true,
             roomId: tokenData?.roomId || roomId,
             sessionType: 'GROUP',
             durationFormatted: heartbeatHelper.durationFormatted,
             title: 'Buổi học nhóm đã kết thúc',
-            description: 'Bạn đã đóng phòng học nhóm thành công.',
+            description: frozen
+              ? 'Phòng học đã đóng. Quỹ Credit đang được tạm giữ chờ Kiểm duyệt viên xem xét báo cáo.'
+              : 'Bạn đã đóng phòng học nhóm thành công.',
           },
         },
       });
     }
-  }, [roomId, publishControlEvent, closeGroupRoom, disconnect, navigate, hostAccumulatedCredits, tokenData, heartbeatHelper]);
+  }, [roomId, isDisputed, roomStats?.isDisputed, publishControlEvent, closeGroupRoom, disconnect, navigate, hostAccumulatedCredits, tokenData, heartbeatHelper]);
 
   // Loading Screen (Chỉ hiển thị khi người dùng đã bấm tham gia hoặc autoJoin)
   if (isJoining && hasJoinedRoom) {
@@ -851,6 +877,15 @@ export const GroupRoomPage: React.FC = () => {
         }
         onLeave={handleLeaveClick}
       />
+
+      {isDisputed && (
+        <div className="w-full bg-amber-50 border-b border-amber-200 px-4 py-2 flex items-center justify-center gap-2 text-xs font-medium text-amber-800 shrink-0 select-none z-20">
+          <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
+          <span>
+            Phòng học nhóm đang có báo cáo vi phạm — Khi kết thúc, toàn bộ quỹ Credit sẽ được tạm giữ chờ Kiểm duyệt viên xử lý.
+          </span>
+        </div>
+      )}
 
       {/* Banner Đóng băng thời gian khi Chủ phòng vắng mặt */}
       {!isHost && !isHostPresent && (
@@ -1114,7 +1149,17 @@ export const GroupRoomPage: React.FC = () => {
         targetId={roomId}
         initialFiles={reportTarget?.initialFiles}
         onSuccess={() => {
-          toast.success('Báo cáo vi phạm đã được gửi đến ban kiểm duyệt.');
+          const reportedId = reportTarget?.userId || tokenData?.mentorId || '';
+          const isReportingMentor = !isHost && Boolean(tokenData?.mentorId) && reportedId === tokenData?.mentorId;
+          if (isReportingMentor) {
+            setIsDisputed(true);
+            isDisputedRef.current = true;
+            toast.success(
+              'Báo cáo vi phạm đã được gửi. Khi phòng kết thúc, quỹ Credit sẽ được tạm giữ cho đến khi Kiểm duyệt viên xử lý.',
+            );
+          } else {
+            toast.success('Báo cáo vi phạm đã được gửi đến ban kiểm duyệt.');
+          }
           setIsReportOpen(false);
           setReportTarget(null);
         }}

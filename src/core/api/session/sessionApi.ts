@@ -91,7 +91,16 @@ export const sessionApi = baseApi.injectEndpoints({
     }),
 
     // 7. Mentor đóng phòng học nhóm
-    closeGroupRoom: builder.mutation<{ roomId: string; status: string; closedAt: string }, string>({
+    closeGroupRoom: builder.mutation<
+      {
+        roomId: string;
+        status: string;
+        closedAt: string;
+        creditsTransferred?: number;
+        escrowFrozen?: boolean;
+      },
+      string
+    >({
       query: (roomId) => ({
         url: `/rooms/group/${roomId}/close`,
         method: 'POST',

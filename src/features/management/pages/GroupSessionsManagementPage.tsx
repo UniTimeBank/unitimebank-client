@@ -478,8 +478,20 @@ export const GroupSessionsManagementPage: React.FC = () => {
                           className="w-full h-full object-cover grayscale-30"
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/20 pointer-events-none" />
-                        <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-slate-800/90 backdrop-blur-md text-slate-300 text-[10px] font-bold tracking-wide">
-                          Đã kết thúc
+                        <span
+                          className={`absolute top-2 left-2 px-2 py-0.5 rounded-md backdrop-blur-md text-[10px] font-bold tracking-wide ${
+                            room.status === 'DISPUTED'
+                              ? 'bg-amber-500/90 text-white'
+                              : room.status === 'CANCELLED'
+                              ? 'bg-rose-600/90 text-white'
+                              : 'bg-slate-800/90 text-slate-300'
+                          }`}
+                        >
+                          {room.status === 'DISPUTED'
+                            ? 'Đang tranh chấp · Tạm giữ'
+                            : room.status === 'CANCELLED'
+                            ? 'Đã hoàn Credit'
+                            : 'Đã kết thúc'}
                         </span>
                         <div className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-white text-[11px] font-medium flex items-center gap-1">
                           <Users className="w-3 h-3 text-slate-300" />
@@ -520,10 +532,28 @@ export const GroupSessionsManagementPage: React.FC = () => {
 
                     {/* Status / Earnings label */}
                     <div className="shrink-0 flex flex-col items-end gap-1">
-                      <span className="text-xs font-semibold text-emerald-700">
-                        +{room.totalCreditsEarned || 0} Credit
-                      </span>
-                      <span className="text-[11px] text-gray-400">Đã kết thúc & quyết toán</span>
+                      {room.status === 'DISPUTED' ? (
+                        <>
+                          <span className="text-xs font-semibold text-amber-700">
+                            Tạm giữ · {room.totalCreditsEarned || 0} Credit
+                          </span>
+                          <span className="text-[11px] text-amber-600">Chờ Kiểm duyệt viên xử lý</span>
+                        </>
+                      ) : room.status === 'CANCELLED' ? (
+                        <>
+                          <span className="text-xs font-semibold text-rose-600">
+                            0 Credit (Đã hoàn)
+                          </span>
+                          <span className="text-[11px] text-rose-500">Đã hoàn quỹ cho học viên</span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="text-xs font-semibold text-emerald-700">
+                            +{room.totalCreditsEarned || 0} Credit
+                          </span>
+                          <span className="text-[11px] text-gray-400">Đã kết thúc & quyết toán</span>
+                        </>
+                      )}
                     </div>
                   </div>
                 );
@@ -629,8 +659,20 @@ export const GroupSessionsManagementPage: React.FC = () => {
                         className="w-full h-full object-cover"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/20 pointer-events-none" />
-                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-slate-800/90 backdrop-blur-md text-slate-300 text-[10px] font-bold tracking-wide">
-                        Đã kết thúc
+                      <span
+                        className={`absolute top-2 left-2 px-2 py-0.5 rounded-md backdrop-blur-md text-[10px] font-bold tracking-wide ${
+                          room.status === 'DISPUTED'
+                            ? 'bg-amber-500/90 text-white'
+                            : room.status === 'CANCELLED'
+                            ? 'bg-emerald-600/90 text-white'
+                            : 'bg-slate-800/90 text-slate-300'
+                        }`}
+                      >
+                        {room.status === 'DISPUTED'
+                          ? 'Đang tranh chấp · Tạm giữ'
+                          : room.status === 'CANCELLED'
+                          ? 'Đã hoàn Credit'
+                          : 'Đã kết thúc'}
                       </span>
                       <div className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-white text-[11px] font-medium flex items-center gap-1">
                         <Users className="w-3 h-3 text-slate-300" />
@@ -718,7 +760,11 @@ export const GroupSessionsManagementPage: React.FC = () => {
                             }
                           >
                             {room.myCreditCharged > 0
-                              ? `-${room.myCreditCharged} Credit`
+                              ? room.status === 'DISPUTED'
+                                ? `-${room.myCreditCharged} Credit (Đang tạm giữ chờ duyệt)`
+                                : room.status === 'CANCELLED'
+                                ? `${room.myCreditCharged} Credit (Đã hoàn)`
+                                : `-${room.myCreditCharged} Credit`
                               : '0 Credit (Miễn phí 5p)'}
                           </span>
                         </span>

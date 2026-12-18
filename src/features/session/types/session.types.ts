@@ -4,6 +4,7 @@ export type RoomStatus =
   | 'SCHEDULED'
   | 'WAITING'
   | 'IN_PROGRESS'
+  | 'DISPUTED'
   | 'COMPLETED'
   | 'CANCELLED';
 
@@ -126,6 +127,7 @@ export interface GroupRoomStatsResponse {
   title: string;
   mentorId: string;
   status: RoomStatus;
+  isDisputed?: boolean;
   openedAt: string;
   accumulatedCredits: number;
   totalLearnersCount: number;
